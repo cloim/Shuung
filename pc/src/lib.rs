@@ -38,7 +38,7 @@ pub enum Problem {
     NotTailscaleRoute,
     #[error("휴대폰의 Tailscale이 끊겨 있습니다. 휴대폰에서 Tailscale을 켜 주세요")]
     PhoneOffline,
-    #[error("휴대폰의 슈웅 앱이 응답하지 않습니다. 앱을 열어 연결 대기를 켜 주세요")]
+    #[error("휴대폰이 응답하지 않습니다. 휴대폰이 인터넷에 연결돼 있는지 확인하고, 슈웅 앱을 열어 연결 대기를 켜 주세요")]
     AppNotResponding,
     #[error("휴대폰에 이 PC가 등록돼 있지 않습니다. 다시 등록해 주세요")]
     NotRegistered,
@@ -72,6 +72,8 @@ pub enum Problem {
     BadOption(String),
     #[error("scrcpy가 설치돼 있지 않습니다")]
     ScrcpyMissing,
+    #[error("미러링 창을 먼저 닫아 주세요")]
+    MirrorOpen,
     #[error("이 파일은 scrcpy 3.0 이상의 scrcpy.exe가 아닙니다")]
     NotScrcpy,
     #[error("저장소 오류: {0}")]

@@ -22,6 +22,7 @@ local.properties
 node_modules/
 dist/
 target/
+pc/app/src-tauri/gen/
 
 # 비밀값과 서명
 .env
