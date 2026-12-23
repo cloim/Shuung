@@ -57,15 +57,15 @@ fn run(command: Command) -> Result<bool> {
             }
         }
         Command::Remove { name } => {
-            shuung.remove(&name)?;
+            shuung.remove(&shuung.device(&name)?)?;
             println!("{name}: 등록을 지웠습니다. 휴대폰의 슈웅 앱에서도 이 PC를 등록 해제해 주세요");
         }
         Command::Connect { name } => {
-            let connection = shuung.connect(&name)?;
+            let connection = shuung.connect(&shuung.device(&name)?)?;
             println!("{name}: 연결했습니다 ({})", connection.model);
         }
         Command::Disconnect { name } => {
-            shuung.disconnect(&name)?;
+            shuung.disconnect(&shuung.device(&name)?)?;
             println!("{name}: 연결을 끊었습니다");
         }
         Command::Status { name } => return status(&shuung, name),
@@ -102,14 +102,15 @@ fn choose(phones: &[Peer]) -> Result<&Peer> {
 }
 
 fn status(shuung: &Shuung, name: Option<String>) -> Result<bool> {
-    let names = match name {
-        Some(name) => vec![name],
-        None => shuung.devices()?.into_iter().map(|device| device.name).collect(),
+    let devices = match name {
+        Some(name) => vec![shuung.device(&name)?],
+        None => shuung.devices()?,
     };
     let mut all_ready = true;
-    for name in names {
-        match shuung.check(&name) {
-            Ok(_) if shuung.is_connected(&name)? => println!("{name}: 연결돼 있습니다"),
+    for device in devices {
+        let name = &device.name;
+        match shuung.check(&device) {
+            Ok(_) if shuung.is_connected(&device)? => println!("{name}: 연결돼 있습니다"),
             Ok(_) => println!("{name}: 연결할 수 있습니다"),
             Err(problem) => {
                 all_ready = false;

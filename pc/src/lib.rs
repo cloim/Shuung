@@ -3,16 +3,23 @@
 //! CLI와 PC 앱은 [`Shuung`]만 쓴다. 휴대폰 주소는 [`TailnetAddr`]로만 다루므로 다른 주소로는 연결할 수 없다.
 
 mod adb;
+mod options;
 mod phone;
 mod store;
 mod tailnet;
+mod tools;
 
+use std::io::Read;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 pub use adb::Adb;
+pub use options::MirrorOptions;
 pub use store::{Device, Store};
 pub use tailnet::{Peer, TailnetAddr};
+pub use tools::{Check, State, Tools, choose_scrcpy};
 
 use tailnet::Tailscale;
 
@@ -21,6 +28,8 @@ use tailnet::Tailscale;
 pub enum Problem {
     #[error("Tailscale 주소가 아니라서 거부했습니다")]
     NotTailnetAddress,
+    #[error("PC에 Tailscale이 설치돼 있지 않습니다")]
+    TailscaleMissing,
     #[error("PC의 Tailscale이 꺼져 있습니다. Tailscale을 켜 주세요")]
     TailscaleOff,
     #[error("Tailscale 상태를 확인하지 못했습니다: {0}")]
@@ -37,7 +46,7 @@ pub enum Problem {
     BadCode,
     #[error("휴대폰의 무선 디버깅이 꺼져 있습니다. 개발자 옵션에서 켜 주세요")]
     WirelessDebuggingOff,
-    #[error("휴대폰이 Wi-Fi에 연결돼 있지 않아 무선 디버깅을 쓸 수 없습니다")]
+    #[error("휴대폰이 Wi-Fi에 연결돼 있지 않습니다. 모바일 데이터만으로는 연결할 수 없으니 Wi-Fi에 연결해 주세요")]
     NoWifi,
     #[error("휴대폰이 무선 디버깅 포트를 찾지 못했습니다. 무선 디버깅을 껐다 켜 주세요")]
     PortNotFound,
@@ -59,6 +68,12 @@ pub enum Problem {
     UnknownDevice(String),
     #[error("기기 이름은 1~40자이고 다른 기기와 달라야 합니다")]
     BadName,
+    #[error("추가 옵션을 확인해 주세요. {0}")]
+    BadOption(String),
+    #[error("scrcpy가 설치돼 있지 않습니다")]
+    ScrcpyMissing,
+    #[error("이 파일은 scrcpy 3.0 이상의 scrcpy.exe가 아닙니다")]
+    NotScrcpy,
     #[error("저장소 오류: {0}")]
     Store(String),
     #[error("휴대폰이 예상하지 못한 응답을 보냈습니다")]
@@ -70,6 +85,7 @@ pub type Result<T> = std::result::Result<T, Problem>;
 pub struct Shuung {
     store: Store,
     adb: Adb,
+    scrcpy: Option<PathBuf>,
 }
 
 /// 연결된 기기. `adb`와 scrcpy에는 `serial`과 [`Adb::PORT`]를 함께 넘긴다.
@@ -79,18 +95,43 @@ pub struct Connection {
 }
 
 impl Shuung {
-    /// `~/.config/shuung`과 PATH의 `adb`를 쓴다.
+    /// `~/.config/shuung`과 PC에서 찾은 adb, scrcpy를 쓴다.
     pub fn open() -> Result<Self> {
-        let home = std::env::home_dir().ok_or_else(|| Problem::Store("사용자 폴더를 찾지 못했습니다".into()))?;
-        Ok(Self::new(home.join(".config").join("shuung"), "adb".into()))
+        let config_dir = config_dir()?;
+        let tools = Tools::find(&config_dir);
+        Ok(Self::new(config_dir, tools))
     }
 
-    pub fn new(config_dir: PathBuf, adb: PathBuf) -> Self {
-        Self { store: Store::new(config_dir), adb: Adb::new(adb) }
+    pub fn new(config_dir: PathBuf, tools: Tools) -> Self {
+        let adb = Adb::new(tools.adb.unwrap_or_else(|| "adb".into()));
+        Self { store: Store::new(config_dir), adb, scrcpy: tools.scrcpy }
     }
 
     pub fn devices(&self) -> Result<Vec<Device>> {
         self.store.devices()
+    }
+
+    /// 이름으로 찾는다.
+    pub fn device(&self, name: &str) -> Result<Device> {
+        let device = self.devices()?.into_iter().find(|device| device.name == name);
+        device.ok_or_else(|| Problem::UnknownDevice(name.into()))
+    }
+
+    /// 이름을 바꿔도 그대로인 ID로 찾는다.
+    pub fn device_by_id(&self, id: &str) -> Result<Device> {
+        let device = self.devices()?.into_iter().find(|device| device.id == id);
+        device.ok_or_else(|| Problem::UnknownDevice(id.into()))
+    }
+
+    pub fn rename(&self, device: &Device, name: &str) -> Result<()> {
+        self.store.check_name(name, device.address)?;
+        self.store.modify(&device.id, |device| device.name = name.into())
+    }
+
+    /// 옵션을 검증하고 저장한다. 열려 있는 미러링에는 다음에 열 때 적용된다.
+    pub fn set_options(&self, device: &Device, options: MirrorOptions) -> Result<()> {
+        options.args()?;
+        self.store.modify(&device.id, |device| device.options = options)
     }
 
     /// 같은 Tailscale에서 슈웅 앱이 응답하는 휴대폰을 찾는다.
@@ -116,23 +157,19 @@ impl Shuung {
         let code = phone::new_code()?;
         show_number(&phone::confirm_number(&code));
         let model = phone::register(peer.address, source, &tailscale.name, &code)?;
-        let device = Device { name: name.into(), address: peer.address, model, serial_hash: None };
-        self.store.save(&device, &code)?;
-        Ok(device)
+        self.store.register(name, peer.address, model, &code)
     }
 
-    pub fn remove(&self, name: &str) -> Result<()> {
-        let device = self.store.find(name)?;
+    pub fn remove(&self, device: &Device) -> Result<()> {
         self.adb.disconnect(device.address)?;
-        self.store.remove(&device)
+        self.store.remove(device)
     }
 
     /// 휴대폰에 현재 포트를 물어본다. ADB에는 연결하지 않으므로 상태 점검에도 쓴다.
-    pub fn check(&self, name: &str) -> Result<SocketAddr> {
-        let device = self.store.find(name)?;
+    pub fn check(&self, device: &Device) -> Result<SocketAddr> {
         let tailscale = Tailscale::current()?;
         let source = tailscale.source_for(device.address)?;
-        let code = self.store.code(&device)?;
+        let code = self.store.code(device)?;
         let port = phone::adb_port(device.address, source, &code).map_err(|problem| match problem {
             Problem::AppNotResponding if !tailscale.is_online(device.address) => Problem::PhoneOffline,
             other => other,
@@ -140,14 +177,13 @@ impl Shuung {
         Ok(SocketAddr::new(device.address.ip(), port))
     }
 
-    pub fn is_connected(&self, name: &str) -> Result<bool> {
-        self.adb.is_connected(self.store.find(name)?.address)
+    pub fn is_connected(&self, device: &Device) -> Result<bool> {
+        self.adb.is_connected(device.address)
     }
 
     /// 현재 포트를 물어 ADB로 연결하고, 등록한 휴대폰이 맞는지 확인한다.
-    pub fn connect(&self, name: &str) -> Result<Connection> {
-        let target = self.check(name)?;
-        let mut device = self.store.find(name)?;
+    pub fn connect(&self, device: &Device) -> Result<Connection> {
+        let target = self.check(device)?;
         let serial = self.adb.connect(device.address, target.port())?;
         let (model, serial_hash) = match self.adb.identity(&serial) {
             Ok(identity) => identity,
@@ -163,21 +199,37 @@ impl Shuung {
         }
         if device.serial_hash.is_none() {
             // 첫 연결에서 일련번호를 기억해, 이후 같은 모델의 다른 기기도 구분한다.
-            device.serial_hash = Some(serial_hash);
-            self.store.update(&device)?;
+            self.store.modify(&device.id, |device| device.serial_hash = Some(serial_hash))?;
         }
         Ok(Connection { serial, model })
     }
 
-    pub fn disconnect(&self, name: &str) -> Result<()> {
-        self.adb.disconnect(self.store.find(name)?.address)
+    pub fn disconnect(&self, device: &Device) -> Result<()> {
+        self.adb.disconnect(device.address)
+    }
+
+    /// 연결된 휴대폰의 미러링 창을 여는 명령. scrcpy도 슈웅 전용 ADB 서버만 쓴다.
+    pub fn mirror_command(&self, device: &Device, connection: &Connection) -> Result<Command> {
+        let mut scrcpy = command(self.scrcpy.as_ref().ok_or(Problem::ScrcpyMissing)?);
+        scrcpy.arg(format!("--serial={}", connection.serial)).arg(format!("--window-title={} - 슈웅", device.name));
+        scrcpy.args(device.options.args()?);
+        self.adb.only_own_server(&mut scrcpy);
+        // scrcpy의 출력에는 휴대폰 주소가 나오므로 받지 않는다.
+        scrcpy.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        Ok(scrcpy)
     }
 }
 
+/// 설정을 두는 폴더.
+pub fn config_dir() -> Result<PathBuf> {
+    let home = std::env::home_dir().ok_or_else(|| Problem::Store("사용자 폴더를 찾지 못했습니다".into()))?;
+    Ok(home.join(".config").join("shuung"))
+}
+
 /// 콘솔 창을 띄우지 않고 외부 프로그램을 실행한다.
-fn command(program: &std::path::Path) -> std::process::Command {
+fn command(program: &std::path::Path) -> Command {
     #[allow(unused_mut)]
-    let mut command = std::process::Command::new(program);
+    let mut command = Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -185,4 +237,73 @@ fn command(program: &std::path::Path) -> std::process::Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// 제한 시간 안에 끝난 프로그램의 표준 출력. 시간이 지나면 그 프로그램만 종료한다.
+fn output_within(mut command: Command, limit: Duration) -> std::io::Result<String> {
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let Some(mut stdout) = child.stdout.take() else {
+        return Err(std::io::Error::other("출력을 읽지 못했습니다"));
+    };
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        stdout.read_to_string(&mut text).map(|_| text)
+    });
+    let deadline = Instant::now() + limit;
+    while child.try_wait()?.is_none() {
+        if Instant::now() > deadline {
+            child.kill()?;
+            child.wait()?;
+            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "응답 시간이 지났습니다"));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    reader.join().map_err(|_| std::io::Error::other("출력을 읽지 못했습니다"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::IpAddr;
+
+    #[test]
+    fn mirror_uses_only_the_registered_phone_and_own_server() -> Result<()> {
+        let tools = Tools { scrcpy: Some("scrcpy.exe".into()), adb: Some(r"C:\tools\adb.exe".into()) };
+        let shuung = Shuung::new(PathBuf::new(), tools);
+        let device = Device {
+            id: "0a1b2c3d".into(),
+            name: "집 폰".into(),
+            address: TailnetAddr::try_from(IpAddr::from([100, 64, 0, 2]))?,
+            model: "SM-TEST".into(),
+            serial_hash: None,
+            color: 0,
+            options: MirrorOptions { extra: "--stay-awake".into(), ..Default::default() },
+        };
+        let connection = Connection { serial: "100.64.0.2:40001".into(), model: "SM-TEST".into() };
+        let command = shuung.mirror_command(&device, &connection)?;
+
+        let args: Vec<_> = command.get_args().map(|arg| arg.to_string_lossy()).collect();
+        assert_eq!(args[..2], ["--serial=100.64.0.2:40001", "--window-title=집 폰 - 슈웅"]);
+        assert_eq!(args.len(), 2 + 8 + 1);
+        let env = |name: &str| command.get_envs().find(|(key, _)| *key == name).map(|(_, value)| value);
+        assert_eq!(env("ADB"), Some(Some(r"C:\tools\adb.exe".as_ref())));
+        assert_eq!(env("ANDROID_ADB_SERVER_PORT"), Some(Some("5148".as_ref())));
+        for name in ["ADB_SERVER_SOCKET", "ANDROID_ADB_SERVER_ADDRESS", "ANDROID_SERIAL", "SCRCPY_SERVER_PATH"] {
+            assert_eq!(env(name), Some(None), "{name}");
+        }
+
+        let bad = Device { options: MirrorOptions { extra: "--tcpip".into(), ..Default::default() }, ..device };
+        assert!(matches!(shuung.mirror_command(&bad, &connection), Err(Problem::BadOption(_))));
+        Ok(())
+    }
+
+    #[test]
+    fn slow_program_is_stopped() {
+        let mut ping = command("ping".as_ref());
+        ping.args(["-n", "30", "127.0.0.1"]);
+        let started = Instant::now();
+        let result = output_within(ping, Duration::from_millis(300));
+        assert_eq!(result.map_err(|error| error.kind()), Err(std::io::ErrorKind::TimedOut));
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
 }

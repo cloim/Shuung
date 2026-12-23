@@ -3,7 +3,6 @@
 //! 사용자가 쓰는 기본 서버(5037)와 따로 띄우고 USB, 에뮬레이터, mDNS 탐색을 모두 끈다.
 //! 그래서 이 서버에는 슈웅이 Tailscale 주소로 연결한 기기만 있고, 같은 Wi-Fi 기기에 자동 연결하지 않는다.
 
-use std::io::Read;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -12,7 +11,7 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
 use crate::phone::hex;
-use crate::{Problem, Result, TailnetAddr, command};
+use crate::{Problem, Result, TailnetAddr, command, output_within};
 
 pub struct Adb {
     program: PathBuf,
@@ -95,38 +94,25 @@ impl Adb {
     fn adb(&self, args: &[&str]) -> std::process::Command {
         let mut adb = command(&self.program);
         adb.args(["-P", &Self::PORT.to_string()]).args(args).stdin(Stdio::null());
-        for name in ["ADB_SERVER_SOCKET", "ANDROID_ADB_SERVER_ADDRESS", "ANDROID_ADB_SERVER_PORT", "ADB_TRACE"] {
-            adb.env_remove(name);
-        }
-        for name in ["ADB_MDNS", "ADB_MDNS_AUTO_CONNECT", "ADB_USB", "ADB_EMU"] {
-            adb.env(name, "0");
-        }
+        self.only_own_server(&mut adb);
         adb
     }
 
+    /// adb와, adb를 부르는 scrcpy가 슈웅 전용 서버만 쓰게 한다.
+    /// 서버가 꺼져 있어 그 프로그램이 새로 띄우더라도 기기 탐색은 꺼진 채로 시작한다.
+    pub(crate) fn only_own_server(&self, command: &mut std::process::Command) {
+        for name in ["ADB_SERVER_SOCKET", "ANDROID_ADB_SERVER_ADDRESS", "ADB_TRACE", "ANDROID_SERIAL", "SCRCPY_SERVER_PATH"]
+        {
+            command.env_remove(name);
+        }
+        command.env("ANDROID_ADB_SERVER_PORT", Self::PORT.to_string()).env("ADB", &self.program);
+        for name in ["ADB_MDNS", "ADB_MDNS_AUTO_CONNECT", "ADB_USB", "ADB_EMU"] {
+            command.env(name, "0");
+        }
+    }
+
     fn run(&self, args: &[&str]) -> Result<String> {
-        let failed = |error: std::io::Error| Problem::Adb(error.to_string());
-        let mut child = self.adb(args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(failed)?;
-        let Some(mut stdout) = child.stdout.take() else {
-            return Err(Problem::Adb("출력을 읽지 못했습니다".into()));
-        };
-        let reader = std::thread::spawn(move || {
-            let mut text = String::new();
-            stdout.read_to_string(&mut text).map(|_| text)
-        });
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while child.try_wait().map_err(failed)?.is_none() {
-            if Instant::now() > deadline {
-                child.kill().map_err(failed)?;
-                child.wait().map_err(failed)?;
-                return Err(Problem::Adb("응답 시간이 지났습니다".into()));
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        match reader.join() {
-            Ok(text) => text.map_err(failed),
-            Err(_) => Err(Problem::Adb("출력을 읽지 못했습니다".into())),
-        }
+        output_within(self.adb(args), Duration::from_secs(10)).map_err(|error| Problem::Adb(error.to_string()))
     }
 }
 

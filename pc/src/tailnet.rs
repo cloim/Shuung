@@ -3,11 +3,12 @@
 use std::fmt;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Problem, Result, command};
+use crate::{Problem, Result, command, output_within};
 
 /// Tailscale 대역(100.64.0.0/10, fd7a:115c:a1e0::/48)으로 확인된 주소.
 /// 저장 파일에서 읽을 때도 같은 검사를 거친다.
@@ -64,11 +65,13 @@ pub(crate) struct Tailscale {
 
 impl Tailscale {
     pub fn current() -> Result<Self> {
-        let output = command(&executable())
-            .args(["status", "--json"])
-            .output()
-            .map_err(|error| Problem::TailscaleCheck(error.to_string()))?;
-        let status = serde_json::from_slice(&output.stdout)
+        let mut tailscale = command(&executable());
+        tailscale.args(["status", "--json"]);
+        let output = output_within(tailscale, Duration::from_secs(10)).map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => Problem::TailscaleMissing,
+            _ => Problem::TailscaleCheck(error.to_string()),
+        })?;
+        let status = serde_json::from_str(&output)
             .map_err(|_| Problem::TailscaleCheck("tailscale status 응답을 읽지 못했습니다".into()))?;
         Self::parse(&status)
     }
