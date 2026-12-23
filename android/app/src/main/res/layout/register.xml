@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            style="@style/Heading"
+            android:text="이 PC를 등록할까요?"
+            android:textColor="@color/on_paper"
+            android:textSize="24sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="44dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_pc" />
+
+            <TextView
+                android:id="@+id/name"
+                style="@style/Text"
+                android:layout_marginStart="14dp"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/number"
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:layout_marginTop="16dp"
+            android:autoSizeMaxTextSize="64sp"
+            android:autoSizeMinTextSize="28sp"
+            android:autoSizeTextType="uniform"
+            android:background="@drawable/well"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingHorizontal="12dp"
+            android:textColor="@color/on_paper"
+            android:textFontWeight="800"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/Text"
+            android:layout_marginTop="14dp"
+            android:text="PC에 나온 번호와 같을 때만 허용해 주세요" />
+
+        <LinearLayout
+            android:id="@+id/answers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/deny"
+                style="@style/Button.Quiet"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="거절" />
+
+            <Space
+                android:layout_width="10dp"
+                android:layout_height="10dp" />
+
+            <Button
+                android:id="@+id/allow"
+                style="@style/Button"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="허용" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

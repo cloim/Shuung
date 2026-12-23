@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PC 앱(pc/app/src/style.css)과 같은 색. 고칠 때는 함께 고친다. -->
+<resources>
+    <color name="wall">#C4D8C6</color>
+    <color name="wall_lit">#DBE8D8</color>
+    <color name="on_wall">#12352C</color>
+    <color name="wood">#E0AD72</color>
+    <color name="wood_edge">#B97F45</color>
+    <color name="on_wood">#2F1C0A</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="paper_veil">#E6FFFFFF</color>
+    <color name="on_paper">#14251F</color>
+    <color name="on_paper_soft">#4A5F56</color>
+    <color name="well">#E6EEE7</color>
+    <color name="key">#12453A</color>
+    <color name="on_key">#FFFFFF</color>
+    <color name="icon_wall">#1C5A4B</color>
+    <color name="ripple">#33808080</color>
+</resources>

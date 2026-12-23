@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wall">#14332C</color>
+    <color name="wall_lit">#1D453B</color>
+    <color name="on_wall">#F2F6EE</color>
+    <color name="wood">#7A4D2C</color>
+    <color name="wood_edge">#4D2E19</color>
+    <color name="on_wood">#FFF3E4</color>
+    <color name="paper">#1B2421</color>
+    <color name="paper_veil">#E61B2421</color>
+    <color name="on_paper">#F0F4F0</color>
+    <color name="on_paper_soft">#B8C7BF</color>
+    <color name="well">#0F1714</color>
+    <color name="key">#F4D8A8</color>
+    <color name="on_key">#2B1B0C</color>
+</resources>

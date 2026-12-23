@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/paper"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 벽: 지금 쓸 수 있는지, 아니면 할 일 하나 -->
+            <LinearLayout
+                android:id="@+id/wall"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/wall"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="24dp"
+                    android:paddingTop="28dp">
+
+                    <TextView
+                        android:id="@+id/title"
+                        style="@style/Heading"
+                        android:textColor="@color/on_wall" />
+
+                    <TextView
+                        android:id="@+id/detail"
+                        style="@style/Text"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/on_wall"
+                        android:textSize="17sp" />
+                </LinearLayout>
+
+                <!-- 휴대폰의 아래쪽이 나무판에 걸치도록 아래쪽을 나무색으로 채운다. -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp"
+                        android:layout_gravity="bottom"
+                        android:background="@color/wood" />
+
+                    <ImageView
+                        android:id="@+id/phone"
+                        android:layout_width="200dp"
+                        android:layout_height="248dp"
+                        android:layout_gravity="center_horizontal"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/wood"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/wood"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="24dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="20dp">
+
+                <Button
+                    android:id="@+id/standby"
+                    style="@style/Button"
+                    android:layout_width="match_parent" />
+
+                <Button
+                    android:id="@+id/developer"
+                    style="@style/Button"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="10dp"
+                    android:text="개발자 옵션 열기" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:background="@color/wood_edge" />
+
+            <LinearLayout
+                android:id="@+id/paper"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="24dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="24dp">
+
+                <TextView
+                    style="@style/Heading"
+                    android:text="등록한 PC"
+                    android:textColor="@color/on_paper"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:id="@+id/pcs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    style="@style/Text"
+                    android:layout_marginTop="12dp"
+                    android:text="PC를 등록하려면 이 화면을 열어 둔 채 PC의 슈웅에서 휴대폰 등록을 누르세요"
+                    android:textColor="@color/on_paper_soft"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- 스크롤한 글이 상태 표시줄의 시계와 겹치지 않게 가린다. -->
+    <View
+        android:id="@+id/status_bar"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:background="@color/wall_lit" />
+</FrameLayout>

@@ -106,6 +106,7 @@ class ShuungService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(getColor(R.color.icon_wall))
             .setContentTitle(state.text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -125,10 +126,10 @@ class ShuungService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     enum class State(val text: String) {
-        STOPPED("PC 연결 대기를 껐어요"),
-        WAITING_TAILSCALE("Tailscale이 꺼져 있어요. 켜면 자동으로 다시 대기해요"),
-        PORT_IN_USE("연결 대기를 열지 못해 다시 시도하고 있어요"),
-        READY("PC 연결을 기다리고 있어요")
+        STOPPED("PC 연결 대기를 껐습니다"),
+        WAITING_TAILSCALE("Tailscale을 켜 주세요"),
+        PORT_IN_USE("연결 대기를 다시 시도하고 있습니다"),
+        READY("PC 연결을 기다리고 있습니다")
     }
 
     companion object {

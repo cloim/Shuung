@@ -22,30 +22,30 @@ class AdbPortFinder(private val context: Context) {
     fun find(tailscale: InetAddress): PortResult {
         if (wirelessDebugging(context) == false) {
             // Android 12는 Wi-Fi가 끊기면 무선 디버깅 스위치를 끄고, Wi-Fi 없이는 다시 켜지 못하게 한다.
-            return if (onWifi()) PortResult.WirelessDebuggingOff else PortResult.NoWifi
+            return if (onWifi(context)) PortResult.WirelessDebuggingOff else PortResult.NoWifi
         }
         val port = last?.takeIf { AdbProbe.isWirelessAdbd(tailscale, it) } ?: AdbProbe.scan(tailscale)
         last = port
         return when {
             port != null -> PortResult.Found(port)
-            onWifi() -> PortResult.NotFound
+            onWifi(context) -> PortResult.NotFound
             // Android 17은 Wi-Fi가 끊기면 스위치는 켜 둔 채 adbd의 수신만 멈추고, Wi-Fi가 돌아오면 새 포트로 다시 연다.
             else -> PortResult.NoWifi
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun onWifi(): Boolean {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        return connectivity.allNetworks.any { network ->
-            connectivity.getNetworkCapabilities(network)?.let {
-                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                    it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            } == true
-        }
-    }
-
     companion object {
+        @Suppress("DEPRECATION")
+        fun onWifi(context: Context): Boolean {
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            return connectivity.allNetworks.any { network ->
+                connectivity.getNetworkCapabilities(network)?.let {
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                        it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                } == true
+            }
+        }
+
         /** 무선 디버깅 스위치 상태. 기기에서 읽지 못하게 하면 null이다. */
         fun wirelessDebugging(context: Context): Boolean? = runCatching {
             Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
