@@ -21,12 +21,17 @@ class AdbPortFinder(private val context: Context) {
     @Synchronized
     fun find(tailscale: InetAddress): PortResult {
         if (wirelessDebugging(context) == false) {
-            // Android는 Wi-Fi가 끊기면 무선 디버깅을 끄고, Wi-Fi 없이는 다시 켜지 못하게 한다.
+            // Android 12는 Wi-Fi가 끊기면 무선 디버깅 스위치를 끄고, Wi-Fi 없이는 다시 켜지 못하게 한다.
             return if (onWifi()) PortResult.WirelessDebuggingOff else PortResult.NoWifi
         }
         val port = last?.takeIf { AdbProbe.isWirelessAdbd(tailscale, it) } ?: AdbProbe.scan(tailscale)
         last = port
-        return if (port != null) PortResult.Found(port) else PortResult.NotFound
+        return when {
+            port != null -> PortResult.Found(port)
+            onWifi() -> PortResult.NotFound
+            // Android 17은 Wi-Fi가 끊기면 스위치는 켜 둔 채 adbd의 수신만 멈추고, Wi-Fi가 돌아오면 새 포트로 다시 연다.
+            else -> PortResult.NoWifi
+        }
     }
 
     @Suppress("DEPRECATION")
