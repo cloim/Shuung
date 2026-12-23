@@ -1,0 +1,40 @@
+# OS와 편집기
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.iml
+
+# Android
+.gradle/
+.kotlin/
+build/
+captures/
+.cxx/
+.externalNativeBuild/
+local.properties
+*.apk
+*.aab
+*.hprof
+
+# PC 앱
+node_modules/
+dist/
+target/
+
+# 비밀값과 서명
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+
+# 로그와 로컬 산출물
+*.log
+release/
+.worktrees/
+
+# 설계 문서
+docs/
