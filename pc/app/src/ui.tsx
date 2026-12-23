@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 import { paint } from './art'
 
 const PATHS = {
@@ -157,7 +157,8 @@ export function Split({ phone, note, children }: { phone: ReactNode; note?: Reac
 /** 창 전체를 덮는 화면. 열려 있는 동안만 그리고 Esc로 닫는다. */
 export function Page({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // 화면에서 사라지기 전에 닫아야 브라우저가 초점을 눌렀던 단추로 돌려준다.
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
     return () => element?.close()
