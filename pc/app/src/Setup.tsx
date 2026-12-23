@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { type Check, api } from './api'
-import { Button, Icon, Notice } from './ui'
+import { Button, Icon, Notice, Phone, Split } from './ui'
 
 const NAMES = { tailscale: 'Tailscale', scrcpy: 'scrcpy', adb: 'adb' }
 const PURPOSES = {
@@ -35,49 +35,47 @@ export function Setup({ checks, onCheck, onDone }: { checks: Check[]; onCheck: (
   }
 
   return (
-    <main className="setup">
-      <h1>{ready ? 'PC 준비가 끝났습니다' : 'PC에 필요한 것을 준비해 주세요'}</h1>
-      <ul className="devices">
-        {checks.map(({ item, state, detail }) => (
-          <li className="card" key={item} aria-label={NAMES[item]}>
-            <div className="about">
-              <h2>{NAMES[item]}</h2>
-              <p>{PURPOSES[item]}</p>
-            </div>
-            <span className={`badge ${state}`}>
-              <Icon name={state === 'ready' ? 'check' : 'warn'} />
-              {STATES[state]}
-              {detail && state !== 'failed' && ` (${detail})`}
-            </span>
-            {state !== 'ready' && (
-              <div className="fix">
-                <Help item={item} state={state} detail={detail} scrcpyReady={scrcpyReady} />
-                {item === 'tailscale' && state === 'missing' && (
-                  <Button kind="primary" onClick={() => open(item)}>
-                    다운로드 페이지 열기
-                  </Button>
+    <main>
+      <Split phone={<Phone picture={0} look={ready ? 'window' : 'off'} name="슈웅" />}>
+        <div className="body">
+          <h1>{ready ? 'PC 준비가 끝났습니다' : 'PC에 필요한 것을 준비해 주세요'}</h1>
+          <ul className="needs">
+            {checks.map(({ item, state, detail }) => (
+              <li key={item} aria-label={NAMES[item]}>
+                <h2>{NAMES[item]}</h2>
+                <span className={`badge ${state}`}>
+                  <Icon name={state === 'ready' ? 'check' : 'warn'} />
+                  {STATES[state]}
+                  {detail && state !== 'failed' && ` (${detail})`}
+                </span>
+                <p>{PURPOSES[item]}</p>
+                {state !== 'ready' && (
+                  <div className="fix">
+                    <Help item={item} state={state} detail={detail} scrcpyReady={scrcpyReady} />
+                    {item === 'tailscale' && state === 'missing' && (
+                      <Button onClick={() => open(item)}>다운로드 페이지 열기</Button>
+                    )}
+                    {item === 'scrcpy' && (
+                      <>
+                        <Button onClick={() => open(item)}>다운로드 페이지 열기</Button>
+                        <Button onClick={choose}>scrcpy.exe 고르기</Button>
+                      </>
+                    )}
+                    {item === 'adb' && scrcpyReady && <Button onClick={choose}>scrcpy.exe 고르기</Button>}
+                  </div>
                 )}
-                {item === 'scrcpy' && (
-                  <>
-                    <Button kind="primary" onClick={() => open(item)}>
-                      다운로드 페이지 열기
-                    </Button>
-                    <Button onClick={choose}>scrcpy.exe 고르기</Button>
-                  </>
-                )}
-                {item === 'adb' && scrcpyReady && <Button onClick={choose}>scrcpy.exe 고르기</Button>}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {error && <Notice>{error}</Notice>}
-      <div className="actions end">
-        <Button onClick={onCheck}>다시 확인</Button>
-        <Button kind="primary" disabled={!ready} onClick={onDone}>
-          시작하기
-        </Button>
-      </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <footer>
+          {error && <Notice>{error}</Notice>}
+          <Button onClick={onCheck}>다시 확인</Button>
+          <Button kind="primary" disabled={!ready} onClick={onDone}>
+            시작하기
+          </Button>
+        </footer>
+      </Split>
     </main>
   )
 }

@@ -9,7 +9,6 @@ description = "슈웅 PC 앱: 등록한 휴대폰을 기기별 창으로 미러�
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-png = "0.18"
 serde = { version = "1", features = ["derive"] }
 shuung = { path = "../.." }
 tauri = { version = "2", features = ["tray-icon"] }

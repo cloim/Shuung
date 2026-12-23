@@ -22,7 +22,7 @@ const device = (name: string, change: Partial<Device> = {}): Device => ({
   id: name,
   name,
   model: 'SM-TEST',
-  color: '#0f766e',
+  picture: 0,
   options: OPTIONS,
   phase: null,
   health: { state: 'ready' },
@@ -78,13 +78,16 @@ test('기기마다 상태와 할 일을 따로 보인다', async () => {
   ]
   render(<App />)
   const home = within(await screen.findByRole('listitem', { name: '집폰' }))
-  expect(home.getByText('화면이 열려 있음')).toBeTruthy()
-  expect(home.queryByRole('alert')).toBeNull()
+  expect(home.getByText('PC에서 보는 중')).toBeTruthy()
   const failed = within(screen.getByRole('listitem', { name: '시험폰' }))
-  expect(failed.getByRole('alert').textContent).toContain('Wi-Fi')
+  expect(failed.getByRole('status').textContent).toContain('Wi-Fi')
+  expect(failed.queryByRole('button', { name: '화면 열기' })).toBeNull()
+  const before = called('check_devices').length
+  await userEvent.click(failed.getByRole('button', { name: '다시 확인' }))
+  expect(called('check_devices').length).toBe(before + 1)
 
   await userEvent.click(within(screen.getByRole('listitem', { name: '새폰' })).getByRole('button', { name: '화면 열기' }))
-  await userEvent.click(home.getByRole('button', { name: '화면 닫기' }))
+  await userEvent.click(home.getByRole('button', { name: '닫기' }))
   expect(called('start_mirror')).toEqual([{ id: '새폰' }])
   expect(called('stop_mirror')).toEqual([{ id: '집폰' }])
 })
@@ -92,7 +95,7 @@ test('기기마다 상태와 할 일을 따로 보인다', async () => {
 test('기기 상태가 바뀌면 화면도 바뀐다', async () => {
   devices = [device('집폰')]
   render(<App />)
-  await screen.findByText('연결할 수 있음')
+  await screen.findByText('열 수 있습니다')
   devices = [device('집폰', { phase: 'starting' })]
   await act(() => emit('changed'))
   expect(await screen.findByText('화면을 여는 중')).toBeTruthy()
@@ -137,7 +140,7 @@ test('찾은 휴대폰을 확인 번호로 등록한다', async () => {
   await userEvent.click(screen.getByRole('button', { name: '등록' }))
   expect(called('register')).toEqual([{ phone: 'new-phone', name: '새폰' }])
   await act(() => emit('confirm-number', '048525'))
-  expect(await screen.findByText('048 525')).toBeTruthy()
+  expect(await screen.findByText('048 525', { selector: 'p' })).toBeTruthy()
   await act(async () => allow())
   expect(await screen.findByText('새폰 등록을 마쳤습니다')).toBeTruthy()
 })
@@ -156,8 +159,8 @@ test('설정은 그 기기에만 저장하고 잘못된 옵션은 이유를 보�
   devices = [device('집폰'), device('시험폰')]
   render(<App />)
   await userEvent.click(await screen.findByRole('button', { name: '집폰 설정' }))
-  await userEvent.selectOptions(screen.getByLabelText('선명도'), '선명하게')
-  await userEvent.click(screen.getByLabelText('휴대폰 소리를 PC로 듣기'))
+  await userEvent.click(screen.getByRole('radio', { name: '선명하게' }))
+  await userEvent.click(screen.getByRole('switch', { name: '휴대폰 소리를 PC로 듣기' }))
   answer.save_device = () => Promise.reject('추가 옵션을 확인해 주세요')
   await userEvent.click(screen.getByRole('button', { name: '저장' }))
   expect((await screen.findByRole('alert')).textContent).toContain('추가 옵션')
@@ -168,11 +171,24 @@ test('설정은 그 기기에만 저장하고 잘못된 옵션은 이유를 보�
   expect(called('save_device')[1]).toEqual({ id: '집폰', name: '집폰', options: { ...OPTIONS, max_size: 1600, audio: true } })
 })
 
+test('선택지에 없는 값이 저장돼 있어도 이름만 바꾸면 그대로 둔다', async () => {
+  const options = { ...OPTIONS, max_size: 1280, video_mbps: 3, max_fps: 24, screen_timeout_minutes: 45, extra: '--always-on-top' }
+  devices = [device('집폰', { options })]
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: '집폰 설정' }))
+  expect((screen.getByRole('radio', { name: '직접 정한 값 (3)' }) as HTMLInputElement).checked).toBe(true)
+  await userEvent.click(screen.getByRole('radio', { name: '많이' }))
+  await userEvent.click(screen.getByRole('radio', { name: '직접 정한 값 (3)' }))
+  await userEvent.type(screen.getByLabelText('이름'), ' 2')
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(called('save_device')).toEqual([{ id: '집폰', name: '집폰 2', options }])
+})
+
 test('등록 삭제는 한 번 더 묻고, 열려 있으면 막는다', async () => {
   devices = [device('집폰'), device('시험폰', { phase: 'running' })]
   render(<App />)
   await userEvent.click(await screen.findByRole('button', { name: '시험폰 설정' }))
-  expect((screen.getByRole('button', { name: '등록 삭제' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: '등록 삭제' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: '취소' }))
 
   await userEvent.click(screen.getByRole('button', { name: '집폰 설정' }))

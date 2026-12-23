@@ -63,7 +63,8 @@ struct DeviceView {
     id: String,
     name: String,
     model: String,
-    color: String,
+    /// 화면과 아이콘이 함께 쓰는 그림 번호. 등록할 때 정해져 바뀌지 않는다.
+    picture: u8,
     options: MirrorOptions,
     phase: Option<Phase>,
     health: Health,
@@ -355,7 +356,7 @@ async fn devices(app: AppHandle) -> Result<Vec<DeviceView>, String> {
         let view = |device: Device| DeviceView {
             phase: state.mirrors.phase(&device.id),
             health: state.health().get(&device.id).cloned().unwrap_or(Health::Unknown),
-            color: icons::css(device.color),
+            picture: device.color,
             id: device.id,
             name: device.name,
             model: device.model,

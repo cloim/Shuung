@@ -18,7 +18,8 @@ export type Device = {
   id: string
   name: string
   model: string
-  color: string
+  /** 기기를 등록할 때 정해져 바뀌지 않는 그림 번호 */
+  picture: number
   options: Options
   phase: 'starting' | 'running' | 'closing' | null
   health: Health
