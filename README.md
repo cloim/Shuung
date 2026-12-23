@@ -1,29 +1,37 @@
 # 슈웅
 
-휴대폰이 어느 네트워크에 있든 주소와 포트를 입력하지 않고 PC에서 ADB로 연결합니다. 휴대폰과 PC는 Tailscale로만 통신합니다.
+휴대폰이 어느 네트워크에 있든 주소와 포트를 입력하지 않고 PC에서 화면을 보고 조작합니다. 휴대폰과 PC는 Tailscale로만 통신합니다.
 
-지금은 연결까지 됩니다. 미러링 화면과 MCP는 아직 없습니다.
+휴대폰 여러 대를 기기별 창으로 동시에 미러링할 수 있습니다. MCP는 아직 없습니다.
 
 | 폴더 | 내용 |
 |---|---|
 | `android/` | 휴대폰 앱(Kotlin, Android 12 이상). 등록한 PC에만 현재 무선 디버깅 포트를 알려 줍니다 |
 | `pc/` | PC 라이브러리와 명령줄 `shuung`(Rust, Windows) |
+| `pc/app/` | PC 앱(Tauri, React). 휴대폰 등록, 미러링과 기기별 설정 |
 
 ## 준비
 
 - 휴대폰과 PC에서 같은 계정의 Tailscale을 켭니다.
 - 휴대폰의 개발자 옵션에서 무선 디버깅을 켜고 PC와 한 번 페어링합니다. 이미 페어링했다면 그대로 씁니다.
-- PC의 `PATH`에 `adb`가 있어야 합니다.
-
-## 등록
-
-1. 휴대폰에서 슈웅 앱을 엽니다.
-2. PC에서 `shuung add --name 내폰`을 실행합니다. 슈웅 앱이 열린 휴대폰을 Tailscale에서 자동으로 찾습니다.
-3. 휴대폰과 PC의 확인 번호가 같으면 휴대폰에서 **허용**을 누릅니다.
+- PC에 [scrcpy](https://github.com/Genymobile/scrcpy/releases) 3.0 이상이 있어야 합니다. adb는 scrcpy에 들어 있는 것을 씁니다. `PATH`와 흔한 설치 폴더에서 찾고, 못 찾으면 앱에서 직접 고릅니다.
 
 ## 사용
 
+1. 휴대폰에서 슈웅 앱을 엽니다.
+2. PC에서 슈웅을 열고 **휴대폰 등록**을 누릅니다. 슈웅 앱이 열린 휴대폰을 자동으로 찾습니다.
+3. 휴대폰과 PC의 확인 번호가 같으면 휴대폰에서 **허용**을 누릅니다.
+4. 목록에서 **화면 열기**를 누릅니다. 이미 열려 있으면 **창 보기**가 그 창을 앞으로 가져옵니다.
+
+- 기기마다 창, 아이콘 색과 작업표시줄 단추가 따로입니다. 열린 창의 작업표시줄 단추를 고정하면 다음부터 그 기기를 바로 엽니다.
+- 기기 설정에서 이름, 화질, 휴대폰 화면 끄기 등을 기기별로 바꾸고 바탕화면 바로가기를 만들 수 있습니다. 바로가기는 `shuung-app.exe --mirror <기기 ID>`를 실행합니다.
+- 앱 창을 닫으면 알림 영역에 남습니다. 완전히 끝내려면 알림 영역의 슈웅 아이콘을 오른쪽 클릭해 **닫기**를 누릅니다. 열려 있는 미러링 창도 함께 닫힙니다.
+- 추가 scrcpy 옵션은 허용 목록에 있는 것만 받습니다. 기기 선택이나 연결 경로를 바꾸는 옵션은 쓸 수 없습니다.
+
+## 명령줄
+
 ```text
+shuung add --name 내폰       휴대폰 등록
 shuung list                 등록한 기기
 shuung connect 내폰         연결
 shuung disconnect 내폰      슈웅이 만든 연결만 끊기
@@ -46,11 +54,13 @@ shuung remove 내폰          등록 삭제
 - 휴대폰이 Wi-Fi 없이 모바일 데이터만 쓰면 연결할 수 없습니다. Android가 Wi-Fi가 끊길 때 무선 디버깅의 수신을 멈추기 때문입니다.
   - Android 17(Galaxy S24 Ultra)은 설정이 켜진 것으로 보여도 멈춰 있습니다. Wi-Fi에 다시 연결하면 자동으로 돌아옵니다.
   - Android 12(Galaxy A90)는 설정도 꺼집니다. Wi-Fi에 다시 연결한 뒤 휴대폰에서 직접 켜야 합니다.
+- 휴대폰의 네트워크가 끊기면 미러링 창은 약 10초 뒤에 닫히고 앱에 이유가 나옵니다.
 - 휴대폰을 다시 시작하면 슈웅 앱을 한 번 열어야 합니다.
 
 ## 빌드와 시험
 
 ```text
 cd android && ./gradlew testDebugUnitTest assembleDebug     (JDK 17)
-cd pc && cargo test && cargo build --release
+cd pc && cargo test --workspace && cargo build --release
+cd pc/app && pnpm install && pnpm test && pnpm desktop:build     (결과: pc/target/release/shuung-app.exe)
 ```
