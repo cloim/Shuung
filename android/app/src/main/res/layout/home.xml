@@ -123,6 +123,36 @@
                     android:text="PC를 등록하려면 이 화면을 열어 둔 채 PC의 슈웅에서 휴대폰 등록을 누르세요"
                     android:textColor="@color/on_paper_soft"
                     android:textSize="15sp" />
+
+                <LinearLayout
+                    android:id="@+id/notices"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Heading"
+                        android:text="AI 에이전트"
+                        android:textColor="@color/on_paper"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        style="@style/Text"
+                        android:layout_marginTop="8dp"
+                        android:text="PC의 에이전트가 알림을 읽고 답장하게 하려면 허용해 주세요. 알림을 쓰지 않으면 그대로 두면 됩니다"
+                        android:textColor="@color/on_paper_soft"
+                        android:textSize="15sp" />
+
+                    <Button
+                        android:id="@+id/allow_notices"
+                        style="@style/Button"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/button_quiet"
+                        android:text="알림 읽기 허용하기"
+                        android:textColor="@color/on_paper" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

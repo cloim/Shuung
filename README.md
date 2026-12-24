@@ -2,11 +2,11 @@
 
 휴대폰이 어느 네트워크에 있든 주소와 포트를 입력하지 않고 PC에서 화면을 보고 조작합니다. 휴대폰과 PC는 Tailscale로만 통신합니다.
 
-휴대폰 여러 대를 기기별 창으로 동시에 미러링하고, 허용한 휴대폰의 화면을 AI 에이전트가 MCP로 읽게 할 수 있습니다. 에이전트의 조작은 아직 없습니다.
+휴대폰 여러 대를 기기별 창으로 동시에 미러링하고, 허용한 휴대폰을 AI 에이전트가 MCP로 보고 조작하게 할 수 있습니다.
 
 | 폴더 | 내용 |
 |---|---|
-| `android/` | 휴대폰 앱(Kotlin, Android 12 이상). 등록한 PC에만 현재 무선 디버깅 포트를 알려 줍니다 |
+| `android/` | 휴대폰 앱(Kotlin, Android 12 이상). 등록한 PC에만 현재 무선 디버깅 포트를 알려 줍니다. `agent/`는 PC가 ADB로 올려 실행하는 도우미(Java)입니다 |
 | `pc/` | PC 라이브러리와 명령줄 `shuung`(Rust, Windows) |
 | `pc/app/` | PC 앱(Tauri, React). 휴대폰 등록, 미러링과 기기별 설정 |
 
@@ -36,25 +36,29 @@
 
 ## AI 에이전트 연결 (MCP)
 
-이 PC에서 실행하는 에이전트가 휴대폰 화면을 읽을 수 있습니다. 설치한 PC 앱이 MCP 서버를 겸하며, 처음 한 번 에이전트에 등록합니다(PowerShell).
+이 PC에서 실행하는 에이전트가 휴대폰을 보고 조작할 수 있습니다. 설치한 PC 앱이 MCP 서버를 겸하며, 처음 한 번 에이전트에 등록합니다(PowerShell).
 
 ```text
 claude mcp add --scope user shuung -- "$env:LOCALAPPDATA\슈웅\shuung-app.exe" --mcp
 codex mcp add shuung -- "$env:LOCALAPPDATA\슈웅\shuung-app.exe" --mcp
 ```
 
-휴대폰마다 기기 설정에서 **이 PC의 AI 에이전트가 화면을 보게 하기**를 켜야 합니다. 처음에는 모두 꺼져 있습니다.
+휴대폰마다 기기 설정의 **이 PC의 AI 에이전트**에서 허용할 일을 고릅니다. 처음에는 모두 **안 함**입니다.
 
-| 도구 | 하는 일 |
+| 허용 | 도구 |
 |---|---|
-| `list_phones` | 등록한 휴대폰, 허용 여부, 연결할 수 있는지 |
-| `read_screen` | 화면의 글과 단추, 좌표 |
-| `take_screenshot` | 화면 그림(긴 변 1568px까지 줄임) |
+| 항상 | `phone_list` |
+| 보기만 | `phone_status`, `phone_get_tree`, `phone_screenshot`, `phone_wait`, `phone_list_apps`, `phone_notifications`, `phone_release` |
+| 보고 조작 | 위의 것과 `phone_click`, `phone_type`, `phone_scroll`, `phone_drag`, `phone_pinch`, `phone_key`, `phone_global_action`, `phone_open_app`, `phone_open_url`, `phone_clipboard`, `phone_read_list`, `phone_reply_notification`, `phone_notification_action`, `phone_files`, `phone_request_control`, `phone_script`, `phone_run_script`, `phone_scripts` |
 
-- 화면 캡처를 막은 앱, 이름으로 알 수 있는 금융과 비밀번호 앱, 알림창, 잠금 화면이 보이면 읽지 않습니다. 캡처를 막지 않은 메신저 같은 앱은 읽을 수 있으니 허용할 휴대폰을 골라 주세요.
-- 기기 설정에서 끄거나 휴대폰의 슈웅에서 연결 대기를 끄면 다음 요청부터 바로 거부합니다.
-- 언제 어느 휴대폰을 읽었는지는 `~/.config/shuung/agent.log`에 남습니다. 화면 내용은 남기지 않습니다.
-- `read_screen`을 쓰는 1~2초 동안 휴대폰의 다른 접근성 서비스가 잠깐 멈췄다가 돌아옵니다.
+- 휴대폰에 따로 설치할 것은 없습니다. 알림을 읽고 답장하게 하려면 휴대폰의 슈웅(0.2.0 이상)에서 **알림 읽기 허용하기**를 한 번 누릅니다.
+- 여러 단계는 JavaScript 스크립트 하나로 실행하고 이름을 붙여 저장할 수 있습니다. 사용법은 MCP 자료 `shuung://guide`와 `shuung://script-api`에 있습니다.
+- 파일은 휴대폰의 `Pictures/Shuung`과 `Download/Shuung`, PC의 `다운로드/Shuung` 폴더로만 주고받습니다. 휴대폰의 공유 메뉴에서 **슈웅 에이전트에게 주기**를 고르면 에이전트에게 파일을 줄 수 있습니다.
+- `phone_request_control`은 로그인처럼 사용자가 직접 할 일이 있을 때 미러링 창을 엽니다. 창을 닫을 때까지 에이전트는 멈춥니다.
+- 화면 캡처를 막은 앱, 이름으로 알 수 있는 금융과 비밀번호 앱, 그 앱의 알림이 있는 알림창, 잠금 화면, 슈웅 앱에서는 보기와 조작을 모두 멈춥니다. 캡처를 막지 않은 메신저 같은 앱은 다룰 수 있으니 허용할 휴대폰을 골라 주세요.
+- 허용을 끄거나 휴대폰의 슈웅에서 연결 대기를 끄면 다음 동작부터 바로 거부합니다. 실행 중인 스크립트도 멈춥니다.
+- 언제 어느 휴대폰에 무엇을 했는지는 `~/.config/shuung/agent.log`에 남습니다. 화면 내용과 입력한 글은 남기지 않습니다.
+- 한 휴대폰은 한 에이전트만 씁니다. 30초 동안 요청이 없으면 다른 에이전트가 쓸 수 있습니다.
 - PC 앱을 업데이트하면 연결이 끊기므로 에이전트에서 MCP를 다시 연결합니다.
 
 ## 명령줄
@@ -77,7 +81,8 @@ shuung remove 내폰          등록 삭제
 - 등록할 때마다 무작위 32바이트 연결 코드를 만듭니다. PC는 Windows 자격 증명 관리자에, 휴대폰은 해시만 저장합니다.
 - 전용 ADB 서버는 mDNS, USB, 에뮬레이터 탐색을 꺼서 같은 Wi-Fi 기기에 자동 연결하지 않습니다.
 - PC 앱은 새 버전을 확인하려고 시작할 때, 6시간마다, 알림 영역 메뉴를 열 때 GitHub에 접속합니다. 휴대폰이나 PC의 정보는 보내지 않습니다. 받은 설치 파일은 서명이 맞을 때만 실행합니다.
-- MCP 서버는 이 PC 안에서 표준 입출력으로만 대화하고 네트워크 포트를 열지 않습니다. 에이전트가 읽은 화면은 그 에이전트의 AI 서비스로 전달됩니다.
+- MCP 서버는 이 PC 안에서 표준 입출력으로만 대화하고 네트워크 포트를 열지 않습니다. 에이전트가 읽은 화면, 알림과 파일은 그 에이전트의 AI 서비스로 전달됩니다.
+- 도우미는 ADB 연결 하나의 표준 입출력으로만 대화하고 포트를 열지 않습니다. 연결이 끊기면 끝납니다. 휴대폰 앱의 알림 기능은 ADB에서만 부를 수 있습니다.
 
 ## 알려진 제한
 
@@ -92,6 +97,7 @@ shuung remove 내폰          등록 삭제
 
 ```text
 cd android && ./gradlew testDebugUnitTest assembleDebug     (JDK 17)
+cd pc/app && pnpm agent     (android/agent를 고친 뒤 pc/src/agent.jar 갱신, JDK 17)
 cd pc && cargo test --workspace && cargo build --release
 cd pc/app && pnpm install && pnpm test && pnpm desktop:build     (결과: pc/target/release/shuung-app.exe)
 ```

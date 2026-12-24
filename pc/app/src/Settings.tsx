@@ -1,8 +1,8 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { type Device, type Options, api } from './api'
+import { type Access, type Device, type Options, api } from './api'
 import { Button, Notice, Page, Phone, Split } from './ui'
 
-type Choice = [value: number | null, label: string]
+type Choice<T = number | null> = [value: T, label: string]
 
 const SIZES: Choice[] = [
   [1024, '보통'],
@@ -26,6 +26,16 @@ const TIMEOUTS: Choice[] = [
   [60, '1시간'],
   [null, '그대로'],
 ]
+
+const AGENT: Choice<Access>[] = [
+  ['off', '안 함'],
+  ['read', '보기만'],
+  ['control', '보고 조작'],
+]
+const AGENT_HINTS = {
+  read: '화면과 알림을 볼 수만 있습니다.',
+  control: '화면을 보고 누르거나 글을 쓰고, 알림에 답장하고, 파일을 주고받습니다.',
+}
 
 /** 기기 하나의 이름, 화면 설정, 바로가기와 등록 삭제. */
 export function Settings({ device, onClose }: { device: Device; onClose: () => void }) {
@@ -111,10 +121,10 @@ export function Settings({ device, onClose }: { device: Device; onClose: () => v
               value={options.screen_timeout_minutes}
               onChange={(screen_timeout_minutes) => set({ screen_timeout_minutes })}
             />
-            <Toggle label="이 PC의 AI 에이전트가 화면을 보게 하기" value={agent !== 'off'} onChange={(on) => setAgent(on ? 'read' : 'off')} />
+            <Pick label="이 PC의 AI 에이전트" choices={AGENT} saved={device.agent} value={agent} onChange={setAgent} />
             {agent !== 'off' && (
               <p className="hint">
-                조작은 할 수 없습니다. 금융과 비밀번호 앱, 알림창, 잠금 화면은 보여 주지 않습니다. 휴대폰의 슈웅에서 연결 대기를 끄면 바로 멈춥니다
+                {AGENT_HINTS[agent]} 금융과 비밀번호 앱은 보거나 만지지 못합니다. 휴대폰의 슈웅에서 연결 대기를 끄면 바로 멈춥니다
               </p>
             )}
             <div className="line">
@@ -186,19 +196,19 @@ function Remove({ device, onBack, onClose }: { device: Device; onBack: () => voi
   )
 }
 
-type PickProps = {
+type PickProps<T> = {
   label: string
-  choices: Choice[]
+  choices: Choice<T>[]
   /** 설정을 열었을 때 저장돼 있던 값 */
-  saved: number | null
-  value: number | null
-  onChange: (value: number | null) => void
+  saved: T
+  value: T
+  onChange: (value: T) => void
 }
 
-function Pick({ label, choices, saved, value, onChange }: PickProps) {
+function Pick<T extends string | number | null>({ label, choices, saved, value, onChange }: PickProps<T>) {
   // 목록에 없는 값이 저장돼 있으면 그 값도 고를 수 있게 둔다. 다른 것을 눌러 봐도 되돌아올 수 있다.
   const known = choices.some(([choice]) => choice === saved)
-  const shown: Choice[] = known ? choices : [...choices, [saved, `직접 정한 값 (${saved})`]]
+  const shown: Choice<T>[] = known ? choices : [...choices, [saved, `직접 정한 값 (${saved})`]]
   return (
     <fieldset className="line">
       <legend>{label}</legend>

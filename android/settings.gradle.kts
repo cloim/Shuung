@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Shuung"
-include(":app")
+include(":app", ":agent")

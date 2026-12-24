@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
 use crate::phone::hex;
-use crate::{Problem, Result, TailnetAddr, bytes_within, command, output_within};
+use crate::{Problem, Result, TailnetAddr, command, output_within};
 
 pub struct Adb {
     program: PathBuf,
@@ -73,12 +73,6 @@ impl Adb {
         }
     }
 
-    /// 연결된 기기에서 명령을 실행하고 출력을 바이트 그대로 받는다.
-    pub(crate) fn shell(&self, serial: &str, script: &str) -> Result<Vec<u8>> {
-        let adb = self.adb(&["-s", serial, "exec-out", script]);
-        bytes_within(adb, Duration::from_secs(20)).map_err(|error| Problem::Adb(error.to_string()))
-    }
-
     fn connections(&self, phone: TailnetAddr) -> Result<Vec<(String, String)>> {
         self.start()?;
         Ok(connections_of(&self.run(&["devices"])?, phone))
@@ -89,7 +83,7 @@ impl Adb {
         // 상주하는 서버가 출력 파이프를 물고 있으면 파이프를 읽는 쪽이 끝나지 않는다.
         // 그래서 다른 명령보다 먼저 출력 없이 띄우고, 이 프로그램의 표준 입출력도 물려주지 않는다.
         keep_standard_handles();
-        let status = self.adb(&["start-server"]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let status = self.command(&["start-server"]).stdout(Stdio::null()).stderr(Stdio::null()).status();
         match status {
             Ok(status) if status.success() => Ok(()),
             Ok(_) => Err(Problem::Adb("전용 서버를 시작하지 못했습니다".into())),
@@ -97,7 +91,8 @@ impl Adb {
         }
     }
 
-    fn adb(&self, args: &[&str]) -> std::process::Command {
+    /// 전용 서버를 쓰는 adb 명령.
+    pub(crate) fn command(&self, args: &[&str]) -> std::process::Command {
         let mut adb = command(&self.program);
         adb.args(["-P", &Self::PORT.to_string()]).args(args).stdin(Stdio::null());
         self.only_own_server(&mut adb);
@@ -117,8 +112,8 @@ impl Adb {
         }
     }
 
-    fn run(&self, args: &[&str]) -> Result<String> {
-        output_within(self.adb(args), Duration::from_secs(10)).map_err(|error| Problem::Adb(error.to_string()))
+    pub(crate) fn run(&self, args: &[&str]) -> Result<String> {
+        output_within(self.command(args), Duration::from_secs(10)).map_err(|error| Problem::Adb(error.to_string()))
     }
 }
 
@@ -169,7 +164,7 @@ mod tests {
     #[test]
     fn server_is_separate_and_discovers_nothing() {
         let adb = Adb::new("adb".into());
-        let command = adb.adb(&["devices"]);
+        let command = adb.command(&["devices"]);
         let args: Vec<_> = command.get_args().collect();
         assert_eq!(args, ["-P", "5148", "devices"]);
         for name in ["ADB_MDNS", "ADB_MDNS_AUTO_CONNECT", "ADB_USB", "ADB_EMU"] {

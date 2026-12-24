@@ -18,6 +18,8 @@ function stop(reason) {
 }
 
 if (!process.env.TAURI_SIGNING_PRIVATE_KEY) stop('서명 키가 없습니다')
+// 도우미 코드와 다른 파일이 담기지 않게 다시 빌드한다. 달라졌으면 아래의 커밋 확인에서 멈춘다.
+run(process.execPath, join(import.meta.dirname, 'agent.mjs'))
 if (!dryRun) {
   read('git', 'fetch', '--tags', 'origin', 'main')
   if (read('git', 'status', '--porcelain')) stop('커밋하지 않은 변경이 있습니다')

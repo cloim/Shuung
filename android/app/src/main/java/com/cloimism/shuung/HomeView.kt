@@ -16,6 +16,7 @@ class HomeView(
     context: Context,
     onStandby: () -> Unit,
     onDeveloper: () -> Unit,
+    onNotices: () -> Unit,
     private val onRemove: (RegisteredPc) -> Unit
 ) {
     val root: View = LayoutInflater.from(context).inflate(R.layout.home, null)
@@ -24,12 +25,14 @@ class HomeView(
     private val phone = root.findViewById<ImageView>(R.id.phone)
     private val standby = root.findViewById<Button>(R.id.standby)
     private val developer = root.findViewById<Button>(R.id.developer)
+    private val notices = root.findViewById<View>(R.id.notices)
     private val pcs = root.findViewById<LinearLayout>(R.id.pcs)
     private var shown: Triple<HomeStatus, Boolean, List<RegisteredPc>>? = null
 
     init {
         standby.setOnClickListener { onStandby() }
         developer.setOnClickListener { onDeveloper() }
+        root.findViewById<Button>(R.id.allow_notices).setOnClickListener { onNotices() }
         val sections = listOf(R.id.wall, R.id.wood, R.id.paper).map { root.findViewById<View>(it) }
         val before = sections.map { intArrayOf(it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom) }
         // 배경은 화면 끝까지 칠하고 내용만 상태 표시줄, 내비게이션 바, 카메라 구멍을 피한다.
@@ -80,6 +83,11 @@ class HomeView(
             ).apply { topMargin = if (it === first) 0 else gap }
         }
         if (!samePcs) showPcs(registered)
+    }
+
+    /** 이미 허용했으면 안내를 보이지 않는다. */
+    fun showNotices(allowed: Boolean) {
+        notices.visibility = if (allowed) View.GONE else View.VISIBLE
     }
 
     private fun emphasize(button: Button, important: Boolean) {

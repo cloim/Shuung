@@ -15,13 +15,14 @@ const SERVICE: &str = "shuung";
 /// 앱이 여러 기기를 동시에 다루므로 읽고 고쳐 쓰는 동안 다른 스레드를 막는다.
 static CHANGING: Mutex<()> = Mutex::new(());
 
-/// 이 PC의 에이전트가 휴대폰에 할 수 있는 일. 처음에는 꺼져 있다.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// 이 PC의 에이전트가 휴대폰에 할 수 있는 일. 처음에는 꺼져 있고, 뒤의 것이 앞의 것을 포함한다.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Access {
     #[default]
     Off,
     Read,
+    Control,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

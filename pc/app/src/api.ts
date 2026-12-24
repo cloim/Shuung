@@ -13,7 +13,7 @@ export type Options = {
 }
 
 /** 이 PC의 에이전트에 허용한 일 */
-export type Access = 'off' | 'read'
+export type Access = 'off' | 'read' | 'control'
 
 export type Health = { state: 'unknown' | 'checking' | 'ready' } | { state: 'problem'; reason: string }
 

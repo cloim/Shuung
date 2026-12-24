@@ -9,8 +9,9 @@ mod update;
 mod win;
 
 use std::collections::HashMap;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
-use std::process::Child;
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -132,7 +133,12 @@ fn main() -> tauri::Result<()> {
 /// 에이전트가 표준 입력을 닫을 때까지 일한다. 앱 화면과 트레이는 띄우지 않는다.
 fn serve_agent() -> tauri::Result<()> {
     let shuung = Shuung::open().map_err(std::io::Error::other)?;
-    shuung::mcp::serve(&shuung, std::io::stdin().lock(), std::io::stdout().lock())?;
+    // 이미 떠 있는 앱이 있으면 그 앱이 창을 연다.
+    let open_mirror = |device: &Device| {
+        let app = std::process::Command::new(std::env::current_exe()?).args([MIRROR_ARG, &device.id]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        app.map(drop)
+    };
+    shuung::mcp::serve(&shuung, &open_mirror, BufReader::new(std::io::stdin()), std::io::stdout().lock())?;
     Ok(())
 }
 

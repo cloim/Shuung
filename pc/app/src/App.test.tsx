@@ -185,6 +185,18 @@ test('선택지에 없는 값이 저장돼 있어도 이름만 바꾸면 그대�
   expect(called('save_device')).toEqual([{ id: '집폰', name: '집폰 2', options, agent: 'read' }])
 })
 
+test('에이전트에 허용할 일을 고르고, 무엇을 할 수 있는지 알려 준다', async () => {
+  devices = [device('집폰')]
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: '집폰 설정' }))
+  expect((screen.getByRole('radio', { name: '안 함' }) as HTMLInputElement).checked).toBe(true)
+  expect(screen.queryByText(/알림에 답장/)).toBeNull()
+  await userEvent.click(screen.getByRole('radio', { name: '보고 조작' }))
+  expect(screen.getByText(/알림에 답장/)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: '저장' }))
+  expect(called('save_device')).toEqual([{ id: '집폰', name: '집폰', options: OPTIONS, agent: 'control' }])
+})
+
 test('등록 삭제는 한 번 더 묻고, 열려 있으면 막는다', async () => {
   devices = [device('집폰'), device('시험폰', { phase: 'running' })]
   render(<App />)

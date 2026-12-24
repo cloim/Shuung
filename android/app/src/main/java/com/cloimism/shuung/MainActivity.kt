@@ -3,6 +3,7 @@ package com.cloimism.shuung
 import android.Manifest
 import android.app.Activity
 import android.app.Dialog
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -36,6 +37,11 @@ class MainActivity : Activity() {
                 if (ShuungService.state == ShuungService.State.STOPPED) startForegroundService(service) else stopService(service)
             },
             onDeveloper = { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } },
+            onNotices = {
+                val settings = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NoticeService.component(this).flattenToString())
+                runCatching { startActivity(settings) }
+            },
             onRemove = { registry.remove(it.address) }
         )
         setContentView(home.root)
@@ -76,6 +82,7 @@ class MainActivity : Activity() {
         val status = HomeStatus.of(
             state, AdbPortFinder.onWifi(this), AdbPortFinder.wirelessDebugging(this), ShuungService.lastLookup, pcs.isNotEmpty()
         )
+        home.showNotices(getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(NoticeService.component(this)))
         home.show(status, state != ShuungService.State.STOPPED, pcs)
     }
 }

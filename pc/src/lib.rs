@@ -3,27 +3,29 @@
 //! CLI와 PC 앱은 [`Shuung`]만 쓴다. 휴대폰 주소는 [`TailnetAddr`]로만 다루므로 다른 주소로는 연결할 수 없다.
 
 mod adb;
+mod catalog;
+mod helper;
 pub mod mcp;
 mod options;
 mod phone;
-mod screen;
+mod script;
 mod store;
 mod tailnet;
 mod tools;
 
 use std::io::Read;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub use adb::Adb;
 pub use options::MirrorOptions;
-pub use screen::Screenshot;
 pub use store::{Access, Device, Store};
 pub use tailnet::{Peer, TailnetAddr};
 pub use tools::{Check, State, Tools, choose_scrcpy};
 
+use helper::Helper;
 use tailnet::Tailscale;
 
 /// 연결하지 못한 원인. 문구는 사용자에게 그대로 보여 준다.
@@ -81,16 +83,10 @@ pub enum Problem {
     NotScrcpy,
     #[error("사용자가 이 휴대폰을 에이전트에 허용하지 않았습니다. 슈웅의 기기 설정에서 켤 수 있습니다")]
     AgentOff,
-    #[error("휴대폰이 잠겨 있거나 화면이 꺼져 있어 읽지 않았습니다. 휴대폰 잠금을 풀어 주세요")]
-    ScreenLocked,
-    #[error("금융, 비밀번호 앱이나 알림창처럼 보호된 화면이 보여 읽지 않았습니다")]
-    ScreenProtected,
-    #[error("휴대폰의 화면 상태를 확인하지 못해 읽지 않았습니다")]
-    ScreenUnknown,
-    #[error("읽는 동안 화면이 다른 앱으로 바뀌었습니다. 다시 시도해 주세요")]
-    ScreenChanged,
-    #[error("화면이 계속 움직여 글을 읽지 못했습니다. 잠시 뒤 다시 하거나 화면 캡처를 써 주세요")]
-    ScreenMoving,
+    #[error("이 휴대폰은 보기만 허용돼 있습니다. 슈웅의 기기 설정에서 조작까지 허용할 수 있습니다")]
+    AgentReadOnly,
+    #[error("휴대폰에서 슈웅 도우미를 실행하지 못했습니다. 다시 해 주세요")]
+    HelperFailed,
     #[error("저장소 오류: {0}")]
     Store(String),
     #[error("휴대폰이 예상하지 못한 응답을 보냈습니다")]
@@ -230,39 +226,29 @@ impl Shuung {
         self.adb.disconnect(device.address)
     }
 
-    /// 에이전트에게 줄 화면의 글. 맨 앞에 있는 앱의 패키지 이름을 함께 돌려준다.
-    pub fn read_screen(&self, device: &Device) -> Result<(String, String)> {
-        self.look(device, |serial| {
-            let dump = self.adb.shell(serial, "uiautomator dump /dev/tty")?;
-            screen::describe(&String::from_utf8_lossy(&dump))
-        })
-    }
-
-    /// 에이전트에게 줄 화면 그림.
-    pub fn screenshot(&self, device: &Device) -> Result<(String, Screenshot)> {
-        self.look(device, |serial| screen::shrink(&self.adb.shell(serial, "screencap -p")?))
-    }
-
-    /// 허용한 휴대폰이고 보호된 화면이 아닐 때만 가져온다. 가져오는 사이에 바뀌었으면 버린다.
-    /// 매번 휴대폰의 슈웅 앱에 물어 연결하므로, 휴대폰에서 연결 대기를 끄면 바로 멈춘다.
-    fn look<T>(&self, device: &Device, capture: impl FnOnce(&str) -> Result<T>) -> Result<(String, T)> {
-        self.agent_allowed(device)?;
-        let serial = self.connect(device)?.serial;
-        let app = || screen::readable_app(&String::from_utf8_lossy(&self.adb.shell(&serial, screen::LOOK)?));
-        let before = app()?;
-        let captured = capture(&serial);
-        if app()? != before {
-            return Err(Problem::ScreenChanged);
-        }
-        self.agent_allowed(device)?;
-        Ok((before, captured?))
-    }
-
-    fn agent_allowed(&self, device: &Device) -> Result<()> {
-        match self.device_by_id(&device.id)?.agent {
+    /// 에이전트에 허용한 일인지 확인한다. 사용자가 바꾸면 바로 적용되게 매번 새로 읽는다.
+    pub(crate) fn allow_agent(&self, id: &str, needed: Access) -> Result<()> {
+        match self.device_by_id(id)?.agent {
             Access::Off => Err(Problem::AgentOff),
-            Access::Read => Ok(()),
+            allowed if allowed < needed => Err(Problem::AgentReadOnly),
+            _ => Ok(()),
         }
+    }
+
+    /// 휴대폰의 슈웅 앱에 물어 연결하고 도우미를 띄운다.
+    pub(crate) fn helper(&self, device: &Device) -> Result<Helper> {
+        Helper::start(&self.adb, &self.connect(device)?.serial)
+    }
+
+    /// 이 휴대폰을 비추는 미러링 창이 열려 있는지.
+    pub(crate) fn is_mirrored(&self, device: &Device) -> Result<bool> {
+        let serial = self.connect(device)?.serial;
+        let found = self.adb.run(&["-s", &serial, "shell", "pgrep -f com.genymobile.scrcpy.Serve[r]; true"])?;
+        Ok(!found.trim().is_empty())
+    }
+
+    pub(crate) fn dir(&self) -> &Path {
+        self.store.dir()
     }
 
     /// 에이전트 활동 기록.
@@ -302,11 +288,7 @@ fn command(program: &std::path::Path) -> Command {
 }
 
 /// 제한 시간 안에 끝난 프로그램의 표준 출력. 시간이 지나면 그 프로그램만 종료한다.
-fn output_within(command: Command, limit: Duration) -> std::io::Result<String> {
-    String::from_utf8(bytes_within(command, limit)?).map_err(std::io::Error::other)
-}
-
-fn bytes_within(mut command: Command, limit: Duration) -> std::io::Result<Vec<u8>> {
+fn output_within(mut command: Command, limit: Duration) -> std::io::Result<String> {
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     let Some(mut stdout) = child.stdout.take() else {
         return Err(std::io::Error::other("출력을 읽지 못했습니다"));
@@ -324,7 +306,8 @@ fn bytes_within(mut command: Command, limit: Duration) -> std::io::Result<Vec<u8
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    reader.join().map_err(|_| std::io::Error::other("출력을 읽지 못했습니다"))?
+    let bytes = reader.join().map_err(|_| std::io::Error::other("출력을 읽지 못했습니다"))??;
+    String::from_utf8(bytes).map_err(std::io::Error::other)
 }
 
 #[cfg(test)]
