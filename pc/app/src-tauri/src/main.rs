@@ -5,6 +5,7 @@
 
 mod icons;
 mod mirrors;
+mod tray;
 mod update;
 mod win;
 
@@ -17,8 +18,6 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use shuung::{Access, Check, Device, MirrorOptions, Peer, Problem, Shuung, State as Readiness, Tools, config_dir};
-use tauri::menu::{MenuBuilder, MenuItemBuilder};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
@@ -114,7 +113,7 @@ fn main() -> tauri::Result<()> {
             stop_mirror, save_device, remove_device, create_shortcut
         ])
         .setup(|app| {
-            add_tray(app.handle())?;
+            tray::add(app.handle())?;
             open_as_asked(app.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
@@ -139,43 +138,6 @@ fn serve_agent() -> tauri::Result<()> {
         app.map(drop)
     };
     shuung::mcp::serve(&shuung, &open_mirror, BufReader::new(std::io::stdin()), std::io::stdout().lock())?;
-    Ok(())
-}
-
-fn add_tray(app: &AppHandle) -> tauri::Result<()> {
-    let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
-    let update = item("update", "업데이트 확인")?;
-    let menu = MenuBuilder::new(app)
-        .item(&update)
-        .separator()
-        .items(&[&item("open", "열기")?, &item("setup", "환경 점검")?])
-        .separator()
-        .item(&item("quit", "닫기 (미러링도 모두 끝남)")?)
-        .build()?;
-    let tray = TrayIconBuilder::new().menu(&menu).show_menu_on_left_click(false).tooltip("슈웅");
-    let tray = match app.default_window_icon() {
-        Some(icon) => tray.icon(icon.to_owned()),
-        None => tray,
-    };
-    tray.on_menu_event(|app, event| match event.id().as_ref() {
-        "update" => update::clicked(app),
-        "open" => show(app),
-        "setup" => {
-            show(app);
-            let _ = app.emit("open-setup", ());
-        }
-        "quit" => quit(app.to_owned()),
-        _ => {}
-    })
-    .on_tray_icon_event(|tray, event| match event {
-        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
-            show(tray.app_handle());
-        }
-        TrayIconEvent::Click { button: MouseButton::Right, .. } => update::menu_opened(tray.app_handle()),
-        _ => {}
-    })
-    .build(app)?;
-    update::start(app, update);
     Ok(())
 }
 
@@ -229,8 +191,10 @@ fn asked_device(args: &[String]) -> Option<String> {
     args.get(at + 1).cloned()
 }
 
+/// 기기 목록이나 상태가 바뀌었음을 앱 화면과 트레이 메뉴에 알린다.
 fn changed(app: &AppHandle) {
     let _ = app.emit("changed", ());
+    tray::refresh_phones(app);
 }
 
 /// scrcpy 창에 기기별 이름표를 붙이고 여닫는다.
