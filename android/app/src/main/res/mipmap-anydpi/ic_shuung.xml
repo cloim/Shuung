@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/icon_wall" />
+    <background android:drawable="@color/icon_blue" />
     <foreground android:drawable="@drawable/ic_shuung_foreground" />
-    <monochrome android:drawable="@drawable/ic_shuung_monochrome" />
+    <monochrome android:drawable="@drawable/ic_shuung_foreground" />
 </adaptive-icon>

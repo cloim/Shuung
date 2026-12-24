@@ -80,10 +80,3 @@ export const deviceIcon = (number: number) =>
     picture(number).wall,
     `<rect x="27" y="10" width="46" height="92" rx="9" fill="#0b0d0f"/><svg x="31" y="14" width="38" height="84" viewBox="12 52 76 130" preserveAspectRatio="xMidYMid slice">${paint(number, 'sky')}</svg>`,
   )
-
-/** 휴대폰에서 PC 창이 나오는 앱 아이콘. */
-export const appIcon = () =>
-  icon(
-    '#1c5a4b',
-    '<rect x="16" y="24" width="32" height="70" rx="7" fill="#0b0d0f"/><rect x="19.5" y="27.5" width="25" height="66" rx="4" fill="#ffb25b"/><rect x="38" y="36" width="48" height="36" rx="5" fill="#fff"/><rect x="42" y="44" width="40" height="24" rx="2" fill="#ff7d4d"/>',
-  )

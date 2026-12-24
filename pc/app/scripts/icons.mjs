@@ -1,9 +1,9 @@
-// src/art.ts의 그림으로 앱 아이콘과 기기별 아이콘 파일을 만든다. 그림을 고쳤을 때만 실행한다: pnpm icons
+// icon.svg로 앱 아이콘을, src/art.ts의 그림으로 기기별 아이콘 파일을 만든다. 그림을 고쳤을 때만 실행한다: pnpm icons
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PICTURES, appIcon, deviceIcon } from '../src/art.ts'
+import { PICTURES, deviceIcon } from '../src/art.ts'
 
 const app = join(import.meta.dirname, '..')
 const icons = join(app, 'src-tauri', 'icons')
@@ -20,8 +20,7 @@ function make(svg, ico, png) {
 }
 
 try {
-  writeFileSync(join(icons, 'icon.svg'), appIcon() + '\n')
-  make(appIcon(), join(icons, 'icon.ico'), join(icons, 'icon.png'))
+  make(readFileSync(join(icons, 'icon.svg'), 'utf8'), join(icons, 'icon.ico'), join(icons, 'icon.png'))
   PICTURES.forEach((_, number) =>
     make(deviceIcon(number), join(icons, 'devices', `${number}.ico`), join(icons, 'devices', `${number}.png`)),
   )

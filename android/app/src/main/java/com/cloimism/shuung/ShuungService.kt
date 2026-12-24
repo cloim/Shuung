@@ -106,7 +106,7 @@ class ShuungService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(getColor(R.color.icon_wall))
+            .setColor(getColor(R.color.icon_blue))
             .setContentTitle(state.text)
             .setContentIntent(open)
             .setOngoing(true)
