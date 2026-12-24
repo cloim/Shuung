@@ -2,7 +2,7 @@
 //! 목록은 `devices.json`에, 연결 코드는 Windows 자격 증명 관리자에만 저장한다.
 
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,15 @@ const SERVICE: &str = "shuung";
 
 /// 앱이 여러 기기를 동시에 다루므로 읽고 고쳐 쓰는 동안 다른 스레드를 막는다.
 static CHANGING: Mutex<()> = Mutex::new(());
+
+/// 이 PC의 에이전트가 휴대폰에 할 수 있는 일. 처음에는 꺼져 있다.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Access {
+    #[default]
+    Off,
+    Read,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Device {
@@ -29,6 +38,8 @@ pub struct Device {
     #[serde(default)]
     pub color: u8,
     #[serde(default)]
+    pub agent: Access,
+    #[serde(default)]
     pub options: MirrorOptions,
 }
 
@@ -39,6 +50,10 @@ pub struct Store {
 impl Store {
     pub fn new(dir: PathBuf) -> Self {
         Self { dir }
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
     }
 
     pub fn devices(&self) -> Result<Vec<Device>> {
@@ -88,12 +103,14 @@ impl Store {
                 devices[index].name = name.into();
                 devices[index].model = model;
                 devices[index].serial_hash = None;
+                // 다른 휴대폰일 수 있으므로 에이전트 허용은 다시 받는다.
+                devices[index].agent = Access::Off;
                 index
             }
             None => {
                 let (id, color) = (new_id()?, free_color(&devices));
                 let options = MirrorOptions::default();
-                devices.push(Device { id, name: name.into(), address, model, serial_hash: None, color, options });
+                devices.push(Device { id, name: name.into(), address, model, serial_hash: None, color, agent: Access::Off, options });
                 devices.len() - 1
             }
         };
@@ -213,6 +230,7 @@ mod tests {
         assert_eq!((devices[0].color, devices[1].color), (0, 1));
         assert_eq!(devices[0].serial_hash.as_deref(), Some("ab"));
         assert_eq!(devices[0].options, MirrorOptions::default());
+        assert!(devices.iter().all(|device| device.agent == Access::Off));
         Ok(())
     }
 

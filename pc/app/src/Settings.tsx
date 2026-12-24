@@ -31,6 +31,7 @@ const TIMEOUTS: Choice[] = [
 export function Settings({ device, onClose }: { device: Device; onClose: () => void }) {
   const [name, setName] = useState(device.name)
   const [options, setOptions] = useState(device.options)
+  const [agent, setAgent] = useState(device.agent)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [shortcut, setShortcut] = useState('')
@@ -44,7 +45,7 @@ export function Settings({ device, onClose }: { device: Device; onClose: () => v
     setSaving(true)
     setError('')
     try {
-      await api.save(device.id, name, options)
+      await api.save(device.id, name, options, agent)
       onClose()
     } catch (reason) {
       setError(String(reason))
@@ -110,6 +111,12 @@ export function Settings({ device, onClose }: { device: Device; onClose: () => v
               value={options.screen_timeout_minutes}
               onChange={(screen_timeout_minutes) => set({ screen_timeout_minutes })}
             />
+            <Toggle label="이 PC의 AI 에이전트가 화면을 보게 하기" value={agent !== 'off'} onChange={(on) => setAgent(on ? 'read' : 'off')} />
+            {agent !== 'off' && (
+              <p className="hint">
+                조작은 할 수 없습니다. 금융과 비밀번호 앱, 알림창, 잠금 화면은 보여 주지 않습니다. 휴대폰의 슈웅에서 연결 대기를 끄면 바로 멈춥니다
+              </p>
+            )}
             <div className="line">
               <Button kind="link" expanded={more} onClick={() => setMore(!more)}>
                 추가 옵션

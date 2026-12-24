@@ -24,6 +24,7 @@ const device = (name: string, change: Partial<Device> = {}): Device => ({
   model: 'SM-TEST',
   picture: 0,
   options: OPTIONS,
+  agent: 'off',
   phase: null,
   health: { state: 'ready' },
   ...change,
@@ -168,12 +169,12 @@ test('설정은 그 기기에만 저장하고 잘못된 옵션은 이유를 보�
   answer.save_device = () => undefined
   await userEvent.click(screen.getByRole('button', { name: '저장' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(called('save_device')[1]).toEqual({ id: '집폰', name: '집폰', options: { ...OPTIONS, max_size: 1600, audio: true } })
+  expect(called('save_device')[1]).toEqual({ id: '집폰', name: '집폰', options: { ...OPTIONS, max_size: 1600, audio: true }, agent: 'off' })
 })
 
 test('선택지에 없는 값이 저장돼 있어도 이름만 바꾸면 그대로 둔다', async () => {
   const options = { ...OPTIONS, max_size: 1280, video_mbps: 3, max_fps: 24, screen_timeout_minutes: 45, extra: '--always-on-top' }
-  devices = [device('집폰', { options })]
+  devices = [device('집폰', { options, agent: 'read' })]
   render(<App />)
   await userEvent.click(await screen.findByRole('button', { name: '집폰 설정' }))
   expect((screen.getByRole('radio', { name: '직접 정한 값 (3)' }) as HTMLInputElement).checked).toBe(true)
@@ -181,7 +182,7 @@ test('선택지에 없는 값이 저장돼 있어도 이름만 바꾸면 그대�
   await userEvent.click(screen.getByRole('radio', { name: '직접 정한 값 (3)' }))
   await userEvent.type(screen.getByLabelText('이름'), ' 2')
   await userEvent.click(screen.getByRole('button', { name: '저장' }))
-  expect(called('save_device')).toEqual([{ id: '집폰', name: '집폰 2', options }])
+  expect(called('save_device')).toEqual([{ id: '집폰', name: '집폰 2', options, agent: 'read' }])
 })
 
 test('등록 삭제는 한 번 더 묻고, 열려 있으면 막는다', async () => {

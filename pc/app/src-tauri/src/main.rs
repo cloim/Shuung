@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
-use shuung::{Check, Device, MirrorOptions, Peer, Problem, Shuung, State as Readiness, Tools, config_dir};
+use shuung::{Access, Check, Device, MirrorOptions, Peer, Problem, Shuung, State as Readiness, Tools, config_dir};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
@@ -27,6 +27,9 @@ use win::{Identity, Job};
 
 /// 앱 화면을 거치지 않고 기기를 여는 실행 인자. 뒤에 기기 ID를 붙인다.
 pub const MIRROR_ARG: &str = "--mirror";
+
+/// 화면 없이 에이전트의 MCP 서버로 일하게 하는 실행 인자.
+const MCP_ARG: &str = "--mcp";
 
 /// 다음에 열 때 되돌릴 창 상태. 숨긴 채 끝나도 다음에는 보여야 하므로 보임 여부는 뺀다.
 fn window_state() -> StateFlags {
@@ -72,6 +75,8 @@ struct DeviceView {
     /// 화면과 아이콘이 함께 쓰는 그림 번호. 등록할 때 정해져 바뀌지 않는다.
     picture: u8,
     options: MirrorOptions,
+    /// 이 PC의 에이전트에 허용한 일.
+    agent: Access,
     phase: Option<Phase>,
     health: Health,
 }
@@ -84,6 +89,9 @@ struct PhoneView {
 }
 
 fn main() -> tauri::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some(MCP_ARG) {
+        return serve_agent();
+    }
     let app = App {
         mirrors: Mirrors::new(),
         health: Mutex::default(),
@@ -119,6 +127,13 @@ fn main() -> tauri::Result<()> {
             }
         })
         .run(tauri::generate_context!())
+}
+
+/// 에이전트가 표준 입력을 닫을 때까지 일한다. 앱 화면과 트레이는 띄우지 않는다.
+fn serve_agent() -> tauri::Result<()> {
+    let shuung = Shuung::open().map_err(std::io::Error::other)?;
+    shuung::mcp::serve(&shuung, std::io::stdin().lock(), std::io::stdout().lock())?;
+    Ok(())
 }
 
 fn add_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -388,6 +403,7 @@ async fn devices(app: AppHandle) -> Result<Vec<DeviceView>, String> {
             name: device.name,
             model: device.model,
             options: device.options,
+            agent: device.agent,
         };
         Ok(Shuung::open()?.devices()?.into_iter().map(view).collect())
     })
@@ -473,15 +489,22 @@ fn stop_mirror(state: State<App>, id: &str) {
     state.mirrors.stop(id);
 }
 
-/// 이름과 옵션을 함께 저장한다. 하나라도 잘못되면 둘 다 바꾸지 않는다.
+/// 이름, 옵션과 에이전트 허용을 함께 저장한다. 하나라도 잘못되면 모두 바꾸지 않는다.
 #[tauri::command]
-async fn save_device(app: AppHandle, id: String, name: String, options: MirrorOptions) -> Result<(), String> {
+async fn save_device(
+    app: AppHandle,
+    id: String,
+    name: String,
+    options: MirrorOptions,
+    agent: Access,
+) -> Result<(), String> {
     blocking(move || {
         let shuung = Shuung::open()?;
         let device = shuung.device_by_id(&id)?;
         options.args()?;
         shuung.rename(&device, name.trim())?;
         shuung.set_options(&device, options)?;
+        shuung.set_agent(&device, agent)?;
         changed(&app);
         Ok(())
     })

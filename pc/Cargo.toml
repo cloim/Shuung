@@ -6,9 +6,13 @@ publish = false
 description = "슈웅: Tailscale로 휴대폰 ADB에 무입력으로 연결한다"
 
 [dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive"] }
 getrandom = "0.4"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 keyring = "4"
+roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

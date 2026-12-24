@@ -12,6 +12,9 @@ export type Options = {
   extra: string
 }
 
+/** 이 PC의 에이전트에 허용한 일 */
+export type Access = 'off' | 'read'
+
 export type Health = { state: 'unknown' | 'checking' | 'ready' } | { state: 'problem'; reason: string }
 
 export type Device = {
@@ -21,6 +24,7 @@ export type Device = {
   /** 기기를 등록할 때 정해져 바뀌지 않는 그림 번호 */
   picture: number
   options: Options
+  agent: Access
   phase: 'starting' | 'running' | 'closing' | null
   health: Health
 }
@@ -43,7 +47,8 @@ export const api = {
   register: (phone: string, name: string) => invoke<void>('register', { phone, name }),
   start: (id: string) => invoke<void>('start_mirror', { id }),
   stop: (id: string) => invoke<void>('stop_mirror', { id }),
-  save: (id: string, name: string, options: Options) => invoke<void>('save_device', { id, name, options }),
+  save: (id: string, name: string, options: Options, agent: Access) =>
+    invoke<void>('save_device', { id, name, options, agent }),
   remove: (id: string) => invoke<void>('remove_device', { id }),
   createShortcut: (id: string) => invoke<string>('create_shortcut', { id }),
 }

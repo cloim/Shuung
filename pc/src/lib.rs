@@ -3,8 +3,10 @@
 //! CLI와 PC 앱은 [`Shuung`]만 쓴다. 휴대폰 주소는 [`TailnetAddr`]로만 다루므로 다른 주소로는 연결할 수 없다.
 
 mod adb;
+pub mod mcp;
 mod options;
 mod phone;
+mod screen;
 mod store;
 mod tailnet;
 mod tools;
@@ -17,7 +19,8 @@ use std::time::{Duration, Instant};
 
 pub use adb::Adb;
 pub use options::MirrorOptions;
-pub use store::{Device, Store};
+pub use screen::Screenshot;
+pub use store::{Access, Device, Store};
 pub use tailnet::{Peer, TailnetAddr};
 pub use tools::{Check, State, Tools, choose_scrcpy};
 
@@ -76,6 +79,18 @@ pub enum Problem {
     MirrorOpen,
     #[error("이 파일은 scrcpy 3.0 이상의 scrcpy.exe가 아닙니다")]
     NotScrcpy,
+    #[error("사용자가 이 휴대폰을 에이전트에 허용하지 않았습니다. 슈웅의 기기 설정에서 켤 수 있습니다")]
+    AgentOff,
+    #[error("휴대폰이 잠겨 있거나 화면이 꺼져 있어 읽지 않았습니다. 휴대폰 잠금을 풀어 주세요")]
+    ScreenLocked,
+    #[error("금융, 비밀번호 앱이나 알림창처럼 보호된 화면이 보여 읽지 않았습니다")]
+    ScreenProtected,
+    #[error("휴대폰의 화면 상태를 확인하지 못해 읽지 않았습니다")]
+    ScreenUnknown,
+    #[error("읽는 동안 화면이 다른 앱으로 바뀌었습니다. 다시 시도해 주세요")]
+    ScreenChanged,
+    #[error("화면이 계속 움직여 글을 읽지 못했습니다. 잠시 뒤 다시 하거나 화면 캡처를 써 주세요")]
+    ScreenMoving,
     #[error("저장소 오류: {0}")]
     Store(String),
     #[error("휴대폰이 예상하지 못한 응답을 보냈습니다")]
@@ -134,6 +149,11 @@ impl Shuung {
     pub fn set_options(&self, device: &Device, options: MirrorOptions) -> Result<()> {
         options.args()?;
         self.store.modify(&device.id, |device| device.options = options)
+    }
+
+    /// 이 PC의 에이전트가 이 휴대폰에 할 수 있는 일을 정한다. 이미 붙어 있는 에이전트에도 다음 요청부터 적용된다.
+    pub fn set_agent(&self, device: &Device, agent: Access) -> Result<()> {
+        self.store.modify(&device.id, |device| device.agent = agent)
     }
 
     /// 같은 Tailscale에서 슈웅 앱이 응답하는 휴대폰을 찾는다.
@@ -210,6 +230,46 @@ impl Shuung {
         self.adb.disconnect(device.address)
     }
 
+    /// 에이전트에게 줄 화면의 글. 맨 앞에 있는 앱의 패키지 이름을 함께 돌려준다.
+    pub fn read_screen(&self, device: &Device) -> Result<(String, String)> {
+        self.look(device, |serial| {
+            let dump = self.adb.shell(serial, "uiautomator dump /dev/tty")?;
+            screen::describe(&String::from_utf8_lossy(&dump))
+        })
+    }
+
+    /// 에이전트에게 줄 화면 그림.
+    pub fn screenshot(&self, device: &Device) -> Result<(String, Screenshot)> {
+        self.look(device, |serial| screen::shrink(&self.adb.shell(serial, "screencap -p")?))
+    }
+
+    /// 허용한 휴대폰이고 보호된 화면이 아닐 때만 가져온다. 가져오는 사이에 바뀌었으면 버린다.
+    /// 매번 휴대폰의 슈웅 앱에 물어 연결하므로, 휴대폰에서 연결 대기를 끄면 바로 멈춘다.
+    fn look<T>(&self, device: &Device, capture: impl FnOnce(&str) -> Result<T>) -> Result<(String, T)> {
+        self.agent_allowed(device)?;
+        let serial = self.connect(device)?.serial;
+        let app = || screen::readable_app(&String::from_utf8_lossy(&self.adb.shell(&serial, screen::LOOK)?));
+        let before = app()?;
+        let captured = capture(&serial);
+        if app()? != before {
+            return Err(Problem::ScreenChanged);
+        }
+        self.agent_allowed(device)?;
+        Ok((before, captured?))
+    }
+
+    fn agent_allowed(&self, device: &Device) -> Result<()> {
+        match self.device_by_id(&device.id)?.agent {
+            Access::Off => Err(Problem::AgentOff),
+            Access::Read => Ok(()),
+        }
+    }
+
+    /// 에이전트 활동 기록.
+    pub fn log_path(&self) -> PathBuf {
+        self.store.dir().join("agent.log")
+    }
+
     /// 연결된 휴대폰의 미러링 창을 여는 명령. scrcpy도 슈웅 전용 ADB 서버만 쓴다.
     pub fn mirror_command(&self, device: &Device, connection: &Connection) -> Result<Command> {
         let mut scrcpy = command(self.scrcpy.as_ref().ok_or(Problem::ScrcpyMissing)?);
@@ -242,14 +302,18 @@ fn command(program: &std::path::Path) -> Command {
 }
 
 /// 제한 시간 안에 끝난 프로그램의 표준 출력. 시간이 지나면 그 프로그램만 종료한다.
-fn output_within(mut command: Command, limit: Duration) -> std::io::Result<String> {
+fn output_within(command: Command, limit: Duration) -> std::io::Result<String> {
+    String::from_utf8(bytes_within(command, limit)?).map_err(std::io::Error::other)
+}
+
+fn bytes_within(mut command: Command, limit: Duration) -> std::io::Result<Vec<u8>> {
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     let Some(mut stdout) = child.stdout.take() else {
         return Err(std::io::Error::other("출력을 읽지 못했습니다"));
     };
     let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        stdout.read_to_string(&mut text).map(|_| text)
+        let mut bytes = Vec::new();
+        stdout.read_to_end(&mut bytes).map(|_| bytes)
     });
     let deadline = Instant::now() + limit;
     while child.try_wait()?.is_none() {
@@ -279,6 +343,7 @@ mod tests {
             model: "SM-TEST".into(),
             serial_hash: None,
             color: 0,
+            agent: Access::Off,
             options: MirrorOptions { extra: "--stay-awake".into(), ..Default::default() },
         };
         let connection = Connection { serial: "100.64.0.2:40001".into(), model: "SM-TEST".into() };

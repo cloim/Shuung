@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
 use crate::phone::hex;
-use crate::{Problem, Result, TailnetAddr, command, output_within};
+use crate::{Problem, Result, TailnetAddr, bytes_within, command, output_within};
 
 pub struct Adb {
     program: PathBuf,
@@ -71,6 +71,12 @@ impl Adb {
             }
             _ => Err(Problem::WrongDevice),
         }
+    }
+
+    /// 연결된 기기에서 명령을 실행하고 출력을 바이트 그대로 받는다.
+    pub(crate) fn shell(&self, serial: &str, script: &str) -> Result<Vec<u8>> {
+        let adb = self.adb(&["-s", serial, "exec-out", script]);
+        bytes_within(adb, Duration::from_secs(20)).map_err(|error| Problem::Adb(error.to_string()))
     }
 
     fn connections(&self, phone: TailnetAddr) -> Result<Vec<(String, String)>> {
