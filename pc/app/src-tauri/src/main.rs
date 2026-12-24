@@ -5,6 +5,7 @@
 
 mod icons;
 mod mirrors;
+mod update;
 mod win;
 
 use std::collections::HashMap;
@@ -19,13 +20,18 @@ use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_window_state::StateFlags;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 use mirrors::{End, Mirrors, Outcome, Phase};
 use win::{Identity, Job};
 
 /// 앱 화면을 거치지 않고 기기를 여는 실행 인자. 뒤에 기기 ID를 붙인다.
 pub const MIRROR_ARG: &str = "--mirror";
+
+/// 다음에 열 때 되돌릴 창 상태. 숨긴 채 끝나도 다음에는 보여야 하므로 보임 여부는 뺀다.
+fn window_state() -> StateFlags {
+    StateFlags::all() - StateFlags::VISIBLE
+}
 
 #[derive(Clone, PartialEq, Serialize)]
 #[serde(tag = "state", content = "reason", rename_all = "lowercase")]
@@ -90,7 +96,9 @@ fn main() -> tauri::Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| open_as_asked(app, &args)))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::all() - StateFlags::VISIBLE).build())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(window_state()).build())
         .manage(app)
         .invoke_handler(tauri::generate_handler![
             environment, choose_scrcpy, open_page, devices, check_devices, find_phones, register, start_mirror,
@@ -115,7 +123,10 @@ fn main() -> tauri::Result<()> {
 
 fn add_tray(app: &AppHandle) -> tauri::Result<()> {
     let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
+    let update = item("update", "업데이트 확인")?;
     let menu = MenuBuilder::new(app)
+        .item(&update)
+        .separator()
         .items(&[&item("open", "열기")?, &item("setup", "환경 점검")?])
         .separator()
         .item(&item("quit", "닫기 (미러링도 모두 끝남)")?)
@@ -126,6 +137,7 @@ fn add_tray(app: &AppHandle) -> tauri::Result<()> {
         None => tray,
     };
     tray.on_menu_event(|app, event| match event.id().as_ref() {
+        "update" => update::clicked(app),
         "open" => show(app),
         "setup" => {
             show(app);
@@ -134,28 +146,40 @@ fn add_tray(app: &AppHandle) -> tauri::Result<()> {
         "quit" => quit(app.to_owned()),
         _ => {}
     })
-    .on_tray_icon_event(|tray, event| {
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+    .on_tray_icon_event(|tray, event| match event {
+        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
             show(tray.app_handle());
         }
+        TrayIconEvent::Click { button: MouseButton::Right, .. } => update::menu_opened(tray.app_handle()),
+        _ => {}
     })
     .build(app)?;
+    update::start(app, update);
     Ok(())
 }
 
-/// 미러링 창을 모두 정상으로 닫은 뒤 끝낸다.
 fn quit(app: AppHandle) {
     std::thread::spawn(move || {
-        let state = app.state::<App>();
-        state.mirrors.stop_all();
-        for _ in 0..80 {
-            if state.mirrors.is_empty() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
+        prepare_to_exit(&app);
         app.exit(0);
     });
+}
+
+/// 미러링 창을 모두 정상으로 닫고 앱 창의 자리를 기억한다.
+fn prepare_to_exit(app: &AppHandle) {
+    let state = app.state::<App>();
+    state.mirrors.stop_all();
+    for _ in 0..80 {
+        if state.mirrors.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let _ = app.save_window_state(window_state());
+}
+
+fn is_mirroring(app: &AppHandle) -> bool {
+    !app.state::<App>().mirrors.is_empty()
 }
 
 fn show(app: &AppHandle) {
@@ -345,8 +369,11 @@ fn open_page(item: &str) -> Result<(), String> {
         "scrcpy" | "adb" => "https://github.com/Genymobile/scrcpy/releases/latest",
         _ => return Err("알 수 없는 항목입니다".into()),
     };
-    let opened = std::process::Command::new("explorer.exe").arg(page).spawn();
-    opened.map(|_| ()).map_err(|error| format!("브라우저를 열지 못했습니다: {error}"))
+    browse(page).map_err(|error| format!("브라우저를 열지 못했습니다: {error}"))
+}
+
+fn browse(page: &str) -> std::io::Result<()> {
+    std::process::Command::new("explorer.exe").arg(page).spawn().map(|_| ())
 }
 
 #[tauri::command]

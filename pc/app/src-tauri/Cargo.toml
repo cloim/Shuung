@@ -1,6 +1,5 @@
 [package]
 name = "shuung-app"
-version = "0.2.0"
 edition = "2024"
 publish = false
 description = "슈웅 PC 앱: 등록한 휴대폰을 기기별 창으로 미러링한다"
@@ -10,10 +9,13 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 shuung = { path = "../.." }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 windows = { version = "0.61", features = [
     "Win32_Foundation",

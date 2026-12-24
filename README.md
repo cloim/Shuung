@@ -16,6 +16,12 @@
 - 휴대폰의 개발자 옵션에서 무선 디버깅을 켜고 PC와 한 번 페어링합니다. 이미 페어링했다면 그대로 씁니다.
 - PC에 [scrcpy](https://github.com/Genymobile/scrcpy/releases) 3.0 이상이 있어야 합니다. adb는 scrcpy에 들어 있는 것을 씁니다. `PATH`와 흔한 설치 폴더에서 찾고, 못 찾으면 앱에서 직접 고릅니다.
 
+## PC 앱 설치와 업데이트
+
+[릴리스](https://github.com/cloim/Shuung/releases/latest)에서 `Shuung_<버전>_x64-setup.exe`를 받아 실행합니다. 관리자 권한은 필요 없습니다. 코드 서명 인증서가 없어 Windows가 경고할 수 있습니다.
+
+새 버전이 나오면 Windows 알림으로 알려 줍니다. 알림 영역의 슈웅 아이콘을 오른쪽 클릭하고 맨 위의 **업데이트 하기**를 누르면 받아서 설치한 뒤 다시 열립니다. 등록한 휴대폰과 설정은 `~/.config/shuung`에 있어 업데이트하거나 다시 설치해도 그대로입니다.
+
 ## 사용
 
 1. 휴대폰에서 슈웅 앱을 엽니다.
@@ -47,6 +53,7 @@ shuung remove 내폰          등록 삭제
 - 휴대폰 서버는 Tailscale 주소의 8297번 포트에만 열립니다. Tailscale이 끊기거나 주소가 바뀌면 닫고, 다시 연결되면 새 주소로 엽니다.
 - 등록할 때마다 무작위 32바이트 연결 코드를 만듭니다. PC는 Windows 자격 증명 관리자에, 휴대폰은 해시만 저장합니다.
 - 전용 ADB 서버는 mDNS, USB, 에뮬레이터 탐색을 꺼서 같은 Wi-Fi 기기에 자동 연결하지 않습니다.
+- PC 앱은 새 버전을 확인하려고 시작할 때, 6시간마다, 알림 영역 메뉴를 열 때 GitHub에 접속합니다. 휴대폰이나 PC의 정보는 보내지 않습니다. 받은 설치 파일은 서명이 맞을 때만 실행합니다.
 
 ## 알려진 제한
 
@@ -64,3 +71,5 @@ cd android && ./gradlew testDebugUnitTest assembleDebug     (JDK 17)
 cd pc && cargo test --workspace && cargo build --release
 cd pc/app && pnpm install && pnpm test && pnpm desktop:build     (결과: pc/target/release/shuung-app.exe)
 ```
+
+PC 앱을 배포할 때는 `pc/app/package.json`의 버전을 올려 `main`에 푸시한 뒤 `pc/app`에서 `pnpm release`를 실행합니다. 서명 키는 환경 변수로 받습니다(`pc/app/scripts/release.mjs`).
