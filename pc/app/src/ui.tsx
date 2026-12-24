@@ -39,7 +39,7 @@ export function Phone({ picture, look = 'on', name = '', number, busy }: PhonePr
           <rect x="6" y="6" width="100" height="220" rx={angular ? 9 : 19} />
         </clipPath>
         <clipPath id={`${id}window`}>
-          <rect x="-1" y="-34" width="157" height="146" rx="7" />
+          <rect x="-23" y="43" width="157" height="146" rx="7" />
         </clipPath>
         <linearGradient id={`${id}metal`}>
           <stop stopColor="#a7adb3" />
@@ -83,13 +83,13 @@ export function Phone({ picture, look = 'on', name = '', number, busy }: PhonePr
           )}
           {look === 'window' && (
             <g className="window">
-              <rect x="-3" y="-28" width="161" height="146" rx="9" fill="#000" opacity=".22" />
+              <rect x="-25" y="49" width="161" height="146" rx="9" fill="#000" opacity=".22" />
               <g clipPath={`url(#${id}window)`}>
-                <rect x="-1" y="-34" width="157" height="146" fill="#fdfdfd" />
-                <text x="6" y="-22" fontSize="10" fontWeight="650" fill="#222">
+                <rect x="-23" y="43" width="157" height="146" fill="#fdfdfd" />
+                <text x="-16" y="55" fontSize="10" fontWeight="650" fill="#222">
                   {title}
                 </text>
-                <svg x="-1" y="-17" width="157" height="129" viewBox="0 62 100 82.2" preserveAspectRatio="xMidYMid slice">
+                <svg x="-23" y="60" width="157" height="129" viewBox="0 62 100 82.2" preserveAspectRatio="xMidYMid slice">
                   <g dangerouslySetInnerHTML={{ __html: paint(picture, `${id}view`) }} />
                 </svg>
               </g>
