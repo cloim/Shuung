@@ -39,8 +39,8 @@
 이 PC에서 실행하는 에이전트가 휴대폰을 보고 조작할 수 있습니다. 설치한 PC 앱이 MCP 서버를 겸하며, 처음 한 번 에이전트에 등록합니다(PowerShell).
 
 ```text
-claude mcp add --scope user shuung -- "$env:LOCALAPPDATA\슈웅\shuung-app.exe" --mcp
-codex mcp add shuung -- "$env:LOCALAPPDATA\슈웅\shuung-app.exe" --mcp
+claude mcp add --scope user shuung '--' "$env:LOCALAPPDATA\슈웅\shuung-app.exe" --mcp
+codex mcp add shuung '--' "$env:LOCALAPPDATA\슈웅\shuung-app.exe" --mcp
 ```
 
 휴대폰마다 기기 설정의 **이 PC의 AI 에이전트**에서 허용할 일을 고릅니다. 처음에는 모두 **안 함**입니다.
