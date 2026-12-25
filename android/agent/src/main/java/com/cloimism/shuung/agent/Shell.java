@@ -1,6 +1,7 @@
 package com.cloimism.shuung.agent;
 
 import android.annotation.SuppressLint;
+import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -32,6 +33,12 @@ final class Shell {
             shell = system.createPackageContext(PACKAGE, 0);
         } catch (android.content.pm.PackageManager.NameNotFoundException missing) {
             throw new ReflectiveOperationException(missing);
+        }
+        try {
+            // Android 17은 창 관리자를 처음 찾을 때 앱에만 있는 공유 메모리를 읽다가 한 번 실패한다. 두 번째부터는 읽지 않는다.
+            shell.getSystemService(KeyguardManager.class);
+        } catch (IllegalStateException first) {
+            // 첫 요청이 대신 실패하지 않게 여기서 넘긴다.
         }
         return new ContextWrapper(shell) {
             @Override

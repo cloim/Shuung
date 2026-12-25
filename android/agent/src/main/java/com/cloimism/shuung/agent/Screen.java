@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.UiAutomation;
 import android.graphics.Rect;
 import android.graphics.Region;
+import android.os.Build;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -138,7 +139,10 @@ final class Screen {
         Snapshot shot = new Snapshot();
         nextId = (nextId / 1000 + 1) * 1000;
         String front = "";
-        for (AccessibilityWindowInfo info : ui().getWindows()) {
+        UiAutomation ui = ui();
+        // 웹 화면으로 만든 앱은 내용이 바뀐 것을 다 알리지 않아, 비우지 않으면 지난 화면이 읽힌다.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ui.clearCache();
+        for (AccessibilityWindowInfo info : ui.getWindows()) {
             int type = info.getType();
             if (type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                 shot.ime = true;

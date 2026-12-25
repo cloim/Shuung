@@ -427,6 +427,9 @@ final class Phone {
             }
             if (!node.enabled) throw new Fail("node_disabled", "지금은 누를 수 없는 단추입니다");
             point = center(shot, node);
+            if (node.inWeb() && node.cover(shot.nodes, point.x, point.y) != null) {
+                throw new Fail("obscured", "다른 단추가 그 자리를 가리고 있습니다. 조금 스크롤한 뒤 다시 해 주세요");
+            }
             before = shot.pkg;
             result.put("clicked", Screen.line(node, node.folded()));
         }
@@ -442,7 +445,8 @@ final class Phone {
 
     /** 앱에 직접 누름을 전한다. 앱이 받지 않으면 false이고, 그때만 손가락으로 누른다. */
     private static boolean act(Node node, boolean hold) throws Fail {
-        if (hold ? !node.longClickable : !node.clickable) return false;
+        // 웹 화면은 눌렀다고 답하고도 아무 일도 하지 않을 때가 있다.
+        if (node.inWeb() || (hold ? !node.longClickable : !node.clickable)) return false;
         long start = SystemClock.uptimeMillis();
         if (node.info.performAction(hold ? AccessibilityNodeInfo.ACTION_LONG_CLICK : AccessibilityNodeInfo.ACTION_CLICK)) return true;
         if (SystemClock.uptimeMillis() - start < 2000) return false;

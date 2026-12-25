@@ -66,6 +66,26 @@ final class Node {
         return null;
     }
 
+    /** 웹 화면 안의 요소인지. */
+    boolean inWeb() {
+        for (Node node = parent; node != null; node = node.parent) if (node.cls.equals("android.webkit.WebView")) return true;
+        return false;
+    }
+
+    /** 같은 창에서 나중에 그려져 이 자리를 덮는, 누를 수 있는 다른 요소. 아래쪽 메뉴에 반쯤 가린 줄 같은 때다. */
+    Node cover(List<Node> nodes, int x, int y) {
+        for (Node node : nodes) {
+            if (node.window == window && node.id > id && node.clickable && !node.within(this)
+                    && x >= node.left && x < node.right && y >= node.top && y < node.bottom) return node;
+        }
+        return null;
+    }
+
+    private boolean within(Node other) {
+        for (Node node = this; node != null; node = node.parent) if (node == other) return true;
+        return false;
+    }
+
     /** 자기와, 따로 누를 수 없는 자손의 글을 모은 한 줄. */
     String folded() {
         List<String> labels = new ArrayList<>();
